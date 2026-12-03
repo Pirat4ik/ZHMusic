@@ -2354,7 +2354,7 @@
       async function refreshCloudTracks() {
         if (!cloudConfig) return;
         try {
-          const response = await cloudRequest('/rest/v1/zhmusic_tracks?select=*&order=created_at.desc');
+          const response = await cloudRequest('/rest/v1/zhmusic_tracks?select=id,title,artist,duration,palette,cover_url,audio_url,lyrics&order=created_at.desc&limit=100');
           const rows = await response.json();
           const cloudTracks = (Array.isArray(rows) ? rows : []).map((row) => ({
             id: row.id,
