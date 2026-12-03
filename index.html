@@ -251,6 +251,34 @@
       font-size: 14px;
     }
 
+    .search-suggestions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: -6px 2px 12px;
+      color: var(--text-secondary);
+      font-size: 12px;
+    }
+    .search-suggestions[hidden] { display: none; }
+    .search-suggestions-label { margin-right: 2px; }
+    .search-suggestion {
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 10px;
+      background: var(--bg-card);
+      color: var(--text-primary);
+      cursor: pointer;
+      font: inherit;
+      transition: border-color .15s, background .15s;
+    }
+    .search-suggestion:hover,
+    .search-suggestion:focus-visible {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      outline: none;
+    }
+
     .pill-tabs {
       display: flex;
       gap: 8px;
@@ -1356,6 +1384,7 @@
             <input id="searchInput" type="search" placeholder="Поиск" />
           </div>
         </div>
+        <div class="search-suggestions" id="searchSuggestions" hidden></div>
 
         <div class="pill-tabs" id="playlistPills"></div>
 
@@ -1910,6 +1939,7 @@
       const trackListEl = $('trackList');
       const playlistPillsEl = $('playlistPills');
       const searchInputEl = $('searchInput');
+      const searchSuggestionsEl = $('searchSuggestions');
       const fileInputEl = $('fileInput');
       const coverInputEl = $('coverInput');
       const seekSliderEl = $('seekSlider');
@@ -3219,6 +3249,146 @@
         }
       }
 
+      // Поиск понимает кириллицу, латиницу, транслитерацию и небольшие опечатки.
+      const SEARCH_CYRILLIC_TO_LATIN = {
+        а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e', ж: 'zh', з: 'z',
+        и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r',
+        с: 's', т: 't', у: 'u', ф: 'f', х: 'h', ц: 'c', ч: 'ch', ш: 'sh', щ: 'shch',
+        ъ: '', ы: 'y', ь: '', э: 'e', ю: 'yu', я: 'ya', қ: 'q', ғ: 'g', ң: 'n',
+        ұ: 'u', ү: 'u', ө: 'o', һ: 'h', і: 'i'
+      };
+      const SEARCH_STOP_WORDS = new Set(['найди', 'найти', 'музыка', 'музыку', 'трек', 'песню', 'для', 'the', 'and']);
+
+      function normalizeSearchText(value) {
+        return String(value || '')
+          .toLocaleLowerCase()
+          .normalize('NFKD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/ё/g, 'е')
+          .replace(/[^\p{L}\p{N}]+/gu, ' ')
+          .trim();
+      }
+
+      function transliterateSearchText(value) {
+        return normalizeSearchText(value).split('').map((ch) => SEARCH_CYRILLIC_TO_LATIN[ch] ?? ch).join('');
+      }
+
+      function compactSearchText(value) {
+        return normalizeSearchText(value).replace(/\s+/g, '');
+      }
+
+      function searchVariants(value) {
+        const normalized = normalizeSearchText(value);
+        const latin = transliterateSearchText(normalized);
+        const variants = [normalized, latin, compactSearchText(normalized), compactSearchText(latin)];
+        // Согласные помогают при коротком запросе вроде «сакр» → «садрадин».
+        if (latin.replace(/[^a-z0-9]/g, '').length >= 4) {
+          variants.push(latin.replace(/[aeiouy]+/g, ''));
+        }
+        return [...new Set(variants.filter((v) => v.length > 0))];
+      }
+
+      function searchTokens(value) {
+        return normalizeSearchText(value)
+          .split(/\s+/)
+          .filter((token) => token && !SEARCH_STOP_WORDS.has(token));
+      }
+
+      function levenshteinDistance(a, b) {
+        if (a === b) return 0;
+        if (!a.length) return b.length;
+        if (!b.length) return a.length;
+        let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+        for (let i = 1; i <= a.length; i++) {
+          const row = [i];
+          for (let j = 1; j <= b.length; j++) {
+            row[j] = Math.min(
+              row[j - 1] + 1,
+              prev[j] + 1,
+              prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)
+            );
+          }
+          prev = row;
+        }
+        return prev[b.length];
+      }
+
+      function fuzzySearchScore(query, value) {
+        const qVariants = searchVariants(query).filter((q) => q.length >= 2);
+        const valueVariants = searchVariants(value);
+        let best = 0;
+        for (const q of qVariants) {
+          for (const candidate of valueVariants) {
+            if (candidate === q) best = Math.max(best, 1);
+            else if (candidate.includes(q)) best = Math.max(best, 0.99);
+
+            const words = candidate.split(/\s+/).filter(Boolean);
+            for (const word of words) {
+              if (word.startsWith(q)) best = Math.max(best, 0.96);
+              const windowLengths = [q.length, q.length - 1, q.length + 1].filter((n) => n >= 2 && n <= word.length);
+              for (const length of windowLengths) {
+                for (let i = 0; i <= word.length - length; i++) {
+                  const fragment = word.slice(i, i + length);
+                  const distance = levenshteinDistance(q, fragment);
+                  const score = 1 - (distance / Math.max(q.length, length));
+                  if (score > best) best = score;
+                }
+              }
+            }
+          }
+        }
+        return best;
+      }
+
+      function getTrackSearchScore(track, query) {
+        const tokens = searchTokens(query);
+        if (!tokens.length) return 1;
+        const fields = [
+          track.title,
+          track.artist,
+          track.mood,
+          track.situation,
+          ...(track.tags || [])
+        ].filter(Boolean);
+        const tokenScores = tokens.map((token) => Math.max(0, ...fields.map((field) => fuzzySearchScore(token, field))));
+        const phraseScore = fuzzySearchScore(query, fields.join(' '));
+        return Math.min(1, (tokenScores.reduce((sum, score) => sum + score, 0) / tokenScores.length) * 0.82 + phraseScore * 0.18);
+      }
+
+      function getSearchThreshold(query) {
+        const length = Math.max(0, ...searchVariants(query).map((v) => v.replace(/\s/g, '').length));
+        if (length <= 2) return 0.86;
+        if (length <= 4) return 0.62;
+        return 0.5;
+      }
+
+      function renderSearchSuggestions() {
+        if (!searchSuggestionsEl) return;
+        const query = searchQuery.trim();
+        if (query.length < 2) {
+          searchSuggestionsEl.hidden = true;
+          searchSuggestionsEl.innerHTML = '';
+          return;
+        }
+        const matches = tracks
+          .filter((track) => (track.ownerProfile || 'default') === 'default' || (track.ownerProfile || 'default') === activeTasteProfile)
+          .map((track) => ({ track, score: getTrackSearchScore(track, query) }))
+          .filter((item) => item.score >= 0.45)
+          .sort((a, b) => b.score - a.score)
+          .filter((item, index, all) => all.findIndex((other) => `${other.track.title}|${other.track.artist}` === `${item.track.title}|${item.track.artist}`) === index)
+          .slice(0, 3);
+
+        if (!matches.length) {
+          searchSuggestionsEl.hidden = true;
+          searchSuggestionsEl.innerHTML = '';
+          return;
+        }
+        searchSuggestionsEl.hidden = false;
+        searchSuggestionsEl.innerHTML = '<span class="search-suggestions-label">Возможно, вы имели в виду:</span>' + matches.map(({ track }) =>
+          `<button class="search-suggestion" type="button" data-search-suggestion="${escapeHtml(track.artist || track.title)}">${escapeHtml(track.artist || track.title)}</button>`
+        ).join('');
+      }
+
       function getFilteredTracks() {
         const now = Date.now();
         const weekMs = 7 * 24 * 60 * 60 * 1000;
@@ -3246,21 +3416,13 @@
             return false;
           }
 
-          if (searchQuery) {
-            const q = searchQuery.toLowerCase();
-            const haystack = [
-              t.title || '',
-              t.artist || '',
-              t.mood || '',
-              t.situation || '',
-              ...(t.tags || [])
-            ].join(' ').toLowerCase();
-            const tokens = q.split(/\s+/).filter((w) => w.length > 2 && !['найди', 'музыку', 'музыка', 'для'].includes(w));
-            if (!tokens.length) return haystack.includes(q);
-            return tokens.some((tok) => haystack.includes(tok.slice(0, 5)));
-          }
+          if (searchQuery) return getTrackSearchScore(t, searchQuery) >= getSearchThreshold(searchQuery);
           return true;
         });
+
+        if (searchQuery) {
+          result.sort((a, b) => getTrackSearchScore(b, searchQuery) - getTrackSearchScore(a, searchQuery));
+        }
 
         if (activePlaylist === '__top__') {
           result = [...result].sort((a, b) => ((userFeedback.playCounts || {})[b.id] || 0) - ((userFeedback.playCounts || {})[a.id] || 0));
@@ -3284,8 +3446,11 @@
 
       function renderTrackList() {
         const list = getFilteredTracks();
+        renderSearchSuggestions();
         if (!list.length) {
-          trackListEl.innerHTML = '<p style="color:var(--text-secondary);font-size:14px;text-align:center;padding:28px 0;">Треков пока нет. Нажмите «Загрузить треки».</p>';
+          trackListEl.innerHTML = searchQuery
+            ? '<p style="color:var(--text-secondary);font-size:14px;text-align:center;padding:28px 0;">Ничего не найдено. Попробуйте подсказку или напишите название немного иначе.</p>'
+            : '<p style="color:var(--text-secondary);font-size:14px;text-align:center;padding:28px 0;">Треков пока нет. Нажмите «Загрузить треки».</p>';
           return;
         }
         const shapeClass = settings.coverShape === 'square' ? 'square' : (settings.coverShape === 'circle' ? 'circle' : '');
@@ -3704,6 +3869,15 @@
 
       searchInputEl.addEventListener('input', (e) => {
         searchQuery = e.target.value.trim();
+        renderTrackList();
+      });
+
+      searchSuggestionsEl.addEventListener('click', (e) => {
+        const suggestion = e.target.closest('[data-search-suggestion]');
+        if (!suggestion) return;
+        searchQuery = suggestion.dataset.searchSuggestion || '';
+        searchInputEl.value = searchQuery;
+        searchInputEl.focus();
         renderTrackList();
       });
 
