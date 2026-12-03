@@ -1845,6 +1845,7 @@
         url: 'https://jatejgmtrvefipkgurxw.supabase.co',
         key: 'sb_publishable_aE2WpvGdw7lkFEzT5a3RFw_MCZaOP4D'
       };
+      const CLOUD_BUCKET = 'ZHMUSIC';
 
       const FEATURED_ARTISTS = [
         'Кайрат Нуртас',
@@ -2319,12 +2320,12 @@
       }
 
       async function uploadCloudObject(path, body, contentType) {
-        await cloudRequest(`/storage/v1/object/zhmusic/${encodeURIComponent(path)}`, {
+        await cloudRequest(`/storage/v1/object/${encodeURIComponent(CLOUD_BUCKET)}/${encodeURIComponent(path)}`, {
           method: 'POST',
           headers: { 'Content-Type': contentType || 'application/octet-stream', 'x-upsert': 'true' },
           body
         });
-        return `${cloudConfig.url}/storage/v1/object/public/zhmusic/${encodeURIComponent(path)}`;
+        return `${cloudConfig.url}/storage/v1/object/public/${encodeURIComponent(CLOUD_BUCKET)}/${encodeURIComponent(path)}`;
       }
 
       async function connectCloud(showMessage = true) {
@@ -3565,7 +3566,13 @@
             showToast('Трек опубликован в облаке');
             return;
           } catch (_) {
-            showToast('Облако недоступно — создаём локальный пакет');
+            const message = String(_.message || '').toLowerCase();
+            if (message.includes('policy') || message.includes('permission') || message.includes('row-level')) {
+              showToast('Supabase запрещает загрузку: нет Storage policy');
+              setCloudStatus('Таблица подключена, но загрузка запрещена правилами Storage');
+            } else {
+              showToast('Не удалось загрузить в облако — создаём локальный пакет');
+            }
           }
         }
         showToast('Подготовка пакета .zhmusic...');
