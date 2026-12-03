@@ -2356,7 +2356,9 @@
         try {
           const response = await cloudRequest('/rest/v1/zhmusic_tracks?select=id,title,artist,duration,palette,cover_url,audio_url,lyrics&order=created_at.desc&limit=100');
           const rows = await response.json();
+          const cachedTracks = new Map(tracks.map((track) => [track.id, track]));
           const cloudTracks = (Array.isArray(rows) ? rows : []).map((row) => ({
+            ...(cachedTracks.get(row.id) || {}),
             id: row.id,
             title: row.title || 'Без названия',
             artist: row.artist || 'ZHMusic',
@@ -2366,19 +2368,49 @@
             coverUrl: row.cover_url || '',
             streamUrl: row.audio_url || '',
             lyrics: row.lyrics || '',
-            liked: false,
-            playlists: [],
+            liked: cachedTracks.get(row.id)?.liked || false,
+            playlists: cachedTracks.get(row.id)?.playlists || [],
             isDemo: false,
             isCloud: true,
-            mimeType: 'audio/mpeg'
+            mimeType: cachedTracks.get(row.id)?.mimeType || 'audio/mpeg',
+            offlineAvailable: !!cachedTracks.get(row.id)?.arrayBuffer
           })).filter((track) => track.streamUrl);
-          tracks = [...cloudTracks, ...tracks.filter((track) => !track.isCloud)];
+          const cloudIds = new Set(cloudTracks.map((track) => track.id));
+          tracks = [...cloudTracks, ...tracks.filter((track) => !cloudIds.has(track.id) && !track.isCloud)];
           renderTrackList();
           renderRecommendations();
           updatePlayerUI();
           setCloudStatus(`Облако подключено · ${cloudTracks.length} треков`, true);
         } catch (_) {
           setCloudStatus('Облако подключено, но список треков недоступен');
+        }
+      }
+
+      async function saveCloudTrackOffline(track) {
+        if (!track || !track.streamUrl) return;
+        if (track.arrayBuffer) {
+          track.offlineAvailable = true;
+          await dbPutTrack(track);
+          showToast('Трек уже сохранён офлайн');
+          renderTrackList();
+          return;
+        }
+        showToast('Сохраняем трек для офлайн-прослушивания…');
+        try {
+          const response = await fetch(track.streamUrl, { cache: 'no-store' });
+          if (!response.ok) throw new Error(`Download failed: ${response.status}`);
+          const arrayBuffer = await response.arrayBuffer();
+          if (!arrayBuffer.byteLength) throw new Error('Empty audio file');
+          track.arrayBuffer = arrayBuffer;
+          track.offlineAvailable = true;
+          track.isCloud = true;
+          const contentType = response.headers.get('content-type');
+          if (contentType && contentType.startsWith('audio/')) track.mimeType = contentType;
+          await dbPutTrack(track);
+          renderTrackList();
+          showToast('Трек сохранён — теперь доступен без интернета');
+        } catch (_) {
+          showToast('Не удалось сохранить трек офлайн');
         }
       }
 
@@ -2892,9 +2924,10 @@
         const now = audioCtx.currentTime;
 
         if (track.streamUrl || (track.arrayBuffer && !track.isDemo)) {
-          const objectUrl = track.streamUrl ? '' : URL.createObjectURL(
+          const useOfflineCopy = !!track.arrayBuffer && !track.isDemo;
+          const objectUrl = useOfflineCopy ? URL.createObjectURL(
             new Blob([track.arrayBuffer], { type: track.mimeType || 'audio/mpeg' })
-          );
+          ) : '';
           const cfSec = (useCrossfade && activeSlot && isPlaying)
             ? Math.min(settings.crossfadeSec, Math.max(0, (track.duration || 30) - offsetSec - 0.5))
             : 0;
@@ -2925,7 +2958,7 @@
             }
           }
 
-          const audioEl = new Audio(track.streamUrl || objectUrl);
+          const audioEl = new Audio(useOfflineCopy ? objectUrl : track.streamUrl);
           audioEl.preload = 'auto';
           audioEl.setAttribute('playsinline', '');
           const slot = {
@@ -3464,7 +3497,7 @@
               <div class="track-art ${shapeClass}" style="background:${t.palette}">${renderArtInner(t, letter)}</div>
               <div class="track-info">
                 <div class="track-title">${escapeHtml(t.title)}</div>
-                <div class="track-meta">${escapeHtml(t.artist || 'Локальный трек')}</div>
+                <div class="track-meta">${escapeHtml(t.artist || 'Локальный трек')}${t.isCloud && t.arrayBuffer ? ' · Офлайн' : ''}</div>
               </div>
               <span class="track-duration">${formatTime(t.duration)}</span>
               <div class="track-actions">
@@ -3473,6 +3506,11 @@
                     <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/>
                   </svg>
                 </button>
+                ${t.isCloud ? `<button class="icon-btn ${t.arrayBuffer ? 'active' : ''}" data-action="offline" data-id="${t.id}" type="button" aria-label="${t.arrayBuffer ? 'Сохранено офлайн' : 'Сохранить офлайн'}" title="${t.arrayBuffer ? 'Сохранено офлайн' : 'Сохранить для прослушивания без интернета'}">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M5 21h14"/>
+                  </svg>
+                </button>` : ''}
                 ${isOwnerProfile() ? `<button class="icon-btn" data-action="cover" data-id="${t.id}" type="button" aria-label="Фото обложки" title="Сменить фото">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>
@@ -3907,6 +3945,8 @@
 
           if (actionBtn.dataset.action === 'share') {
             publishTrack(tracks[idx]);
+          } else if (actionBtn.dataset.action === 'offline') {
+            await saveCloudTrackOffline(tracks[idx]);
           } else if (actionBtn.dataset.action === 'cover') {
             coverTargetTrackId = id;
             coverInputEl.click();
