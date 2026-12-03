@@ -1277,9 +1277,46 @@
     }
 
     @media (max-width: 520px) {
-      .topbar { padding: 10px 12px; }
+      .topbar {
+        flex-wrap: wrap;
+        align-items: stretch;
+        justify-content: flex-start;
+        gap: 8px;
+        padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 10px;
+      }
+      .brand {
+        width: 100%;
+        flex: 0 0 100%;
+        min-width: 0;
+      }
+      .topbar-actions {
+        width: 100%;
+        flex-wrap: wrap;
+        justify-content: stretch;
+        gap: 8px;
+        overflow: visible;
+      }
+      .topbar-actions > * {
+        flex: 1 1 calc(50% - 4px);
+        min-width: 0;
+      }
+      .topbar-actions #btnUploadTrigger {
+        flex-basis: 100%;
+      }
+      .topbar-actions .btn,
+      .topbar-actions .profile-pill {
+        min-height: 42px;
+        justify-content: center;
+        white-space: nowrap;
+        touch-action: manipulation;
+      }
       .main-area { padding: 12px 12px 20px; }
       .upload-banner { flex-direction: column; align-items: flex-start; }
+      .pill-tabs {
+        padding-right: 16px;
+        scrollbar-width: none;
+      }
+      .pill-tabs::-webkit-scrollbar { display: none; }
     }
   </style>
 </head>
@@ -2649,6 +2686,7 @@
       function ensureAudioContext() {
         if (!audioCtx) {
           const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) throw new Error('Web Audio API недоступен');
           audioCtx = new AC();
           masterGain = audioCtx.createGain();
           masterGain.gain.value = settings.volume;
@@ -2657,8 +2695,17 @@
           masterGain.connect(analyser);
           analyser.connect(audioCtx.destination);
         }
-        if (audioCtx.state === 'suspended') {
-          audioCtx.resume();
+        return audioCtx;
+      }
+
+      async function unlockAudioOutput() {
+        try {
+          ensureAudioContext();
+          if (audioCtx.state !== 'running') await audioCtx.resume();
+          return audioCtx.state === 'running';
+        } catch (_) {
+          showToast('Нажмите кнопку воспроизведения ещё раз');
+          return false;
         }
       }
 
@@ -2683,6 +2730,10 @@
         if (slot.fadeTimer) { clearInterval(slot.fadeTimer); slot.fadeTimer = null; }
         if (slot.audioEl) {
           try { slot.audioEl.onended = null; slot.audioEl.pause(); slot.audioEl.src = ''; } catch (_) {}
+          if (slot.objectUrl) {
+            try { URL.revokeObjectURL(slot.objectUrl); } catch (_) {}
+            slot.objectUrl = '';
+          }
           return;
         }
         try { slot.source.onended = null; slot.source.stop(); } catch (_) {}
@@ -2801,9 +2852,17 @@
         if (!track) return;
 
         ensureAudioContext();
+        // Start resuming synchronously from the tap/click. iOS may reject
+        // audio if resume() is only called after an asynchronous decode.
+        const audioResumePromise = audioCtx.state === 'suspended'
+          ? audioCtx.resume().catch(() => {})
+          : Promise.resolve();
         const now = audioCtx.currentTime;
 
-        if (track.streamUrl) {
+        if (track.streamUrl || (track.arrayBuffer && !track.isDemo)) {
+          const objectUrl = track.streamUrl ? '' : URL.createObjectURL(
+            new Blob([track.arrayBuffer], { type: track.mimeType || 'audio/mpeg' })
+          );
           const cfSec = (useCrossfade && activeSlot && isPlaying)
             ? Math.min(settings.crossfadeSec, Math.max(0, (track.duration || 30) - offsetSec - 0.5))
             : 0;
@@ -2834,10 +2893,12 @@
             }
           }
 
-          const audioEl = new Audio(track.streamUrl);
+          const audioEl = new Audio(track.streamUrl || objectUrl);
           audioEl.preload = 'auto';
+          audioEl.setAttribute('playsinline', '');
           const slot = {
             audioEl,
+            objectUrl,
             trackId: track.id,
             startTime: now - offsetSec,
             offset: offsetSec,
@@ -2866,6 +2927,7 @@
           try {
             await audioEl.play();
           } catch (_) {
+            stopSlot(slot);
             showToast('Не удалось воспроизвести онлайн-поток');
             return;
           }
@@ -2936,7 +2998,12 @@
         gain.connect(masterGain);
 
         const safeOffset = Math.max(0, Math.min(offsetSec, buffer.duration - 0.05));
-        source.start(now, safeOffset);
+        await audioResumePromise;
+        if (audioCtx.state !== 'running') {
+          showToast('Звук заблокирован. Нажмите воспроизведение ещё раз');
+          return;
+        }
+        source.start(audioCtx.currentTime, safeOffset);
 
         activeSlot = {
           source,
