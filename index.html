@@ -2292,6 +2292,7 @@
         if (!cloudConfig || !cloudConfig.url || !cloudConfig.key) throw new Error('Cloud is not configured');
         const response = await fetch(`${cloudConfig.url}${path}`, {
           ...options,
+          cache: 'no-store',
           headers: cloudHeaders(options.headers || {})
         });
         if (!response.ok) {

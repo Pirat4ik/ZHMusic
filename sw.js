@@ -1,4 +1,4 @@
-const CACHE_NAME = 'zhmusic-v5';
+const CACHE_NAME = 'zhmusic-v6';
 const ASSETS = ['./', './index.html', './manifest.json'];
 
 self.addEventListener('install', (e) => {
@@ -17,6 +17,9 @@ self.addEventListener('activate', (e) => {
 
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
+  // Supabase/API/CDN responses must always go to the network. Caching them
+  // made a previously empty track list stay empty after publishing a track.
+  if (new URL(e.request.url).origin !== self.location.origin) return;
   e.respondWith(
     caches.match(e.request).then((cached) => {
       if (cached) return cached;
