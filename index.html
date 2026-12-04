@@ -2341,14 +2341,12 @@
         if (!track || !track.lyrics || !track.lyrics.trim()) {
           lyricsBodyEl.innerHTML = '<p style="color:var(--text-secondary);font-size:13px;padding:16px 4px;">Для этого трека текст ещё не добавлен. Нажмите «Текст» или откройте «Таймлайн».</p>';
           lastActiveLyricIdx = -1;
-        lastMediaSessionLyric = '';
           return;
         }
 
         if (settings.lyricsMode === 'plain') {
           lyricsBodyEl.innerHTML = `<div class="lyrics-plain">${escapeHtml(stripLrcTags(track.lyrics))}</div>`;
           lastActiveLyricIdx = -1;
-        lastMediaSessionLyric = '';
           return;
         }
 
@@ -2617,40 +2615,47 @@
       let lastMediaSessionLyric = '';
       let lockScreenCanvas = null;
 
-      function renderLockScreenLyricsArtwork(track, posSec) {
+      let lockScreenAnimTimers = [];
+      let lockScreenLastTrackId = '';
+      let lockScreenLastIdx = -1;
+
+      function clearLockScreenAnim() {
+        while (lockScreenAnimTimers.length) {
+          clearTimeout(lockScreenAnimTimers.pop());
+        }
+      }
+
+      function renderLockScreenLyricsArtwork(track, posSec, animProgress = 1, forcedIdx = null) {
         if (!track || !track.lyrics || !track.lyrics.trim()) return track.coverUrl || '';
         const items = parseLyrics(track.lyrics, track.duration);
         if (!items.length) return track.coverUrl || '';
         let idx = 0;
-        for (let i = 0; i < items.length; i++) {
-          if (posSec >= items[i].time) idx = i;
-          else break;
+        if (forcedIdx !== null && forcedIdx >= 0 && forcedIdx < items.length) {
+          idx = forcedIdx;
+        } else {
+          for (let i = 0; i < items.length; i++) {
+            if (posSec >= items[i].time) idx = i;
+            else break;
+          }
         }
         if (!lockScreenCanvas) {
           lockScreenCanvas = document.createElement('canvas');
-          lockScreenCanvas.width = 512;
-          lockScreenCanvas.height = 512;
         }
-        const W = 320, H = 320;
+        const W = 512, H = 512;
+        if (lockScreenCanvas.width !== W) lockScreenCanvas.width = W;
+        if (lockScreenCanvas.height !== H) lockScreenCanvas.height = H;
+
         const ctx = lockScreenCanvas.getContext('2d');
-        ctx.setTransform(512 / 320, 0, 0, 512 / 320, 0, 0);
-        const grad = ctx.createLinearGradient(0, 0, W, H);
-        grad.addColorStop(0, '#0b1120');
-        grad.addColorStop(0.55, '#111827');
-        grad.addColorStop(1, '#09090b');
-        ctx.fillStyle = grad;
+        ctx.fillStyle = '#000000';
         ctx.fillRect(0, 0, W, H);
-
-        const accent = settings.accent || '#1db954';
-        ctx.fillStyle = accent;
-        ctx.fillRect(22, 18, 36, 4);
-
         ctx.textAlign = 'left';
-        ctx.fillStyle = 'rgba(255,255,255,0.55)';
-        ctx.font = '600 13px -apple-system, BlinkMacSystemFont, sans-serif';
-        ctx.fillText((track.title || '').slice(0, 30), 22, 40);
+        ctx.textBaseline = 'top';
 
-        const wrapText = (text, maxW, font, maxLines) => {
+        const padX = 40;
+        const maxW = W - padX * 2;
+        const fontFamily = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif';
+
+        const wrapText = (text, font, maxLines) => {
           ctx.font = font;
           const words = (text || '').trim().split(/\s+/).filter(Boolean);
           const out = [];
@@ -2666,75 +2671,111 @@
           return out.slice(0, maxLines);
         };
 
-        const activeText = items[idx].text || '';
-        let activeFontSize = 32;
-        let activeLines = wrapText(activeText, 276, `800 ${activeFontSize}px -apple-system, BlinkMacSystemFont, sans-serif`, 5);
+        const ease = 1 - Math.pow(1 - Math.max(0, Math.min(1, animProgress)), 3);
+
+        let activeSize = 40;
+        let activeFont = `800 ${activeSize}px ${fontFamily}`;
+        let activeLines = wrapText(items[idx].text, activeFont, 4);
         if (activeLines.length >= 4) {
-          activeFontSize = 26;
-          activeLines = wrapText(activeText, 276, `800 ${activeFontSize}px -apple-system, BlinkMacSystemFont, sans-serif`, 5);
+          activeSize = 34;
+          activeFont = `800 ${activeSize}px ${fontFamily}`;
+          activeLines = wrapText(items[idx].text, activeFont, 4);
         }
-        if (activeLines.length >= 5) {
-          activeFontSize = 22;
-          activeLines = wrapText(activeText, 276, `800 ${activeFontSize}px -apple-system, BlinkMacSystemFont, sans-serif`, 6);
-        }
+        const activeLH = Math.round(activeSize * 1.18);
 
-        const lineHeight = Math.round(activeFontSize * 1.18);
-        const activeBlockH = activeLines.length * lineHeight;
-        const centerY = 164;
-        const activeStartY = Math.max(92, Math.round(centerY - (activeBlockH / 2) + activeFontSize * 0.8));
+        const sideSize = 32;
+        const sideFont = `700 ${sideSize}px ${fontFamily}`;
+        const sideLH = Math.round(sideSize * 1.2);
 
-        ctx.textAlign = 'center';
+        const prev2Lines = idx > 1 ? wrapText(items[idx - 2].text, sideFont, 2) : [];
+        const prevLines = idx > 0 ? wrapText(items[idx - 1].text, sideFont, 2) : [];
+        const nextLines = idx < items.length - 1 ? wrapText(items[idx + 1].text, sideFont, 2) : [];
+        const next2Lines = idx < items.length - 2 ? wrapText(items[idx + 2].text, sideFont, 2) : [];
 
-        if (idx > 0 && activeStartY > 86) {
-          ctx.fillStyle = 'rgba(255,255,255,0.34)';
-          const prevLines = wrapText(items[idx - 1].text, 276, '600 14px -apple-system, BlinkMacSystemFont, sans-serif', 2);
-          const prevBase = activeStartY - 22 - (prevLines.length - 1) * 17;
-          prevLines.forEach((l, li) => ctx.fillText(l, 160, Math.max(66, prevBase + li * 17)));
-        }
+        const gap = 22;
+        const prevH = prevLines.length ? prevLines.length * sideLH + gap : 0;
+        const activeH = activeLines.length * activeLH;
+        const targetActiveY = Math.round((H - activeH) / 2);
 
-        ctx.fillStyle = '#ffffff';
-        ctx.font = `800 ${activeFontSize}px -apple-system, BlinkMacSystemFont, sans-serif`;
-        activeLines.forEach((l, li) => ctx.fillText(l, 160, activeStartY + li * lineHeight));
+        // Smooth upward scroll offset from previous line position
+        const slideDistance = prevLines.length ? (prevLines.length * sideLH + gap) : 64;
+        const scrollY = Math.round(slideDistance * (1 - ease));
 
-        const nextTop = activeStartY + activeLines.length * lineHeight + 14;
-        if (idx < items.length - 1 && nextTop < 272) {
-          ctx.fillStyle = 'rgba(255,255,255,0.45)';
-          const nextLines = wrapText(items[idx + 1].text, 276, '600 14px -apple-system, BlinkMacSystemFont, sans-serif', 2);
-          nextLines.forEach((l, li) => {
-            const y = nextTop + li * 17;
-            if (y < 284) ctx.fillText(l, 160, y);
+        // Alpha transitions
+        const activeAlpha = 0.42 + 0.58 * ease;
+        const prevAlpha = 1.0 - 0.58 * ease;
+        const nextAlpha = 0.30 + 0.12 * ease;
+
+        // Draw prev-2 above prev
+        let curTop = targetActiveY - prevH + scrollY;
+        if (prev2Lines.length) {
+          let y2 = curTop - gap - prev2Lines.length * sideLH;
+          ctx.fillStyle = 'rgba(255,255,255,0.22)';
+          ctx.font = sideFont;
+          prev2Lines.forEach((l) => {
+            if (y2 + sideLH > 0) ctx.fillText(l, padX, y2);
+            y2 += sideLH;
           });
         }
 
-        ctx.textAlign = 'left';
-        const pct = track.duration > 0 ? Math.min(1, Math.max(0, posSec / track.duration)) : 0;
-        ctx.fillStyle = 'rgba(255,255,255,0.16)';
-        ctx.fillRect(22, 296, 276, 4);
-        ctx.fillStyle = accent;
-        ctx.fillRect(22, 296, 276 * pct, 4);
+        // Draw prev
+        if (prevLines.length) {
+          let yp = curTop;
+          ctx.fillStyle = `rgba(255,255,255,${prevAlpha.toFixed(2)})`;
+          ctx.font = sideFont;
+          prevLines.forEach((l) => {
+            ctx.fillText(l, padX, yp);
+            yp += sideLH;
+          });
+        }
+
+        // Draw active
+        let ya = targetActiveY + scrollY;
+        ctx.fillStyle = `rgba(255,255,255,${activeAlpha.toFixed(2)})`;
+        ctx.font = activeFont;
+        activeLines.forEach((l) => {
+          ctx.fillText(l, padX, ya);
+          ya += activeLH;
+        });
+
+        // Draw next
+        if (nextLines.length) {
+          let yn = ya + gap;
+          ctx.fillStyle = `rgba(255,255,255,${nextAlpha.toFixed(2)})`;
+          ctx.font = sideFont;
+          nextLines.forEach((l) => {
+            if (yn < H) ctx.fillText(l, padX, yn);
+            yn += sideLH;
+          });
+          // Draw next-2
+          if (next2Lines.length) {
+            let yn2 = yn + gap;
+            ctx.fillStyle = 'rgba(255,255,255,0.20)';
+            next2Lines.forEach((l) => {
+              if (yn2 < H) ctx.fillText(l, padX, yn2);
+              yn2 += sideLH;
+            });
+          }
+        }
+
+        // Apple-Music style top & bottom edge vignette fade
+        const topFade = ctx.createLinearGradient(0, 0, 0, 74);
+        topFade.addColorStop(0, 'rgba(0,0,0,0.95)');
+        topFade.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = topFade;
+        ctx.fillRect(0, 0, W, 74);
+
+        const botFade = ctx.createLinearGradient(0, H - 74, 0, H);
+        botFade.addColorStop(0, 'rgba(0,0,0,0)');
+        botFade.addColorStop(1, 'rgba(0,0,0,0.95)');
+        ctx.fillStyle = botFade;
+        ctx.fillRect(0, H - 74, W, 74);
 
         return lockScreenCanvas.toDataURL('image/jpeg', 0.85);
       }
 
-      // Регистрация Service Worker — он отдаёт картинку с текстом для экрана блокировки
-      if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
-      }
-      function sendLockArtToSW(seq, blob) {
-        return new Promise((resolve) => {
-          const target = navigator.serviceWorker && navigator.serviceWorker.controller;
-          if (!target) return resolve(false);
-          try {
-            const ch = new MessageChannel();
-            const timer = setTimeout(() => resolve(false), 800);
-            ch.port1.onmessage = (ev) => { clearTimeout(timer); resolve(!!(ev.data && ev.data.ok)); };
-            target.postMessage({ type: 'SET_LOCK_ART', id: seq, blob }, [ch.port2]);
-          } catch (_) { resolve(false); }
-        });
-      }
-
       let lockScreenArtSeq = 0;
-      function setMediaSessionMetadataNow(titleText, artistText, albumText, artSrc, artSize = '320x320') {
+      function setMediaSessionMetadataNow(titleText, artistText, albumText, artSrc, artSize = '512x512') {
         const artType = artSrc && artSrc.startsWith('data:image/png') ? 'image/png' : 'image/jpeg';
         const art = artSrc ? [{ src: artSrc, sizes: artSize, type: artType }] : [];
         navigator.mediaSession.metadata = new MediaMetadata({
@@ -2746,10 +2787,36 @@
         navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused';
       }
 
+      function pushLockScreenFrame(track, titleText, artistText, posSec, animProgress) {
+        const dataFallback = renderLockScreenLyricsArtwork(track, posSec, animProgress);
+        const swCtrl = ('serviceWorker' in navigator) ? navigator.serviceWorker.controller : null;
+        if (swCtrl && lockScreenCanvas && lockScreenCanvas.toBlob) {
+          const seq = ++lockScreenArtSeq;
+          lockScreenCanvas.toBlob((blob) => {
+            if (blob && seq === lockScreenArtSeq) {
+              try {
+                swCtrl.postMessage({ type: 'SET_LOCK_ART', id: seq, blob });
+                const artUrl = new URL('./lockscreen-art.jpg?v=' + seq, window.location.href).href;
+                setTimeout(() => {
+                  if (seq === lockScreenArtSeq) {
+                    setMediaSessionMetadataNow(titleText, artistText, track.artist || 'ZHMusic', artUrl, '512x512');
+                  }
+                }, 12);
+                return;
+              } catch (_) {}
+            }
+            setMediaSessionMetadataNow(titleText, artistText, track.artist || 'ZHMusic', dataFallback, '512x512');
+          }, 'image/jpeg', 0.85);
+          return;
+        }
+        setMediaSessionMetadataNow(titleText, artistText, track.artist || 'ZHMusic', dataFallback, '512x512');
+      }
+
       function updateMediaSession(track, activeLyricText = '', posSec = 0) {
         if (!('mediaSession' in navigator) || !track) return;
         try {
-          const hasLyrics = !!(track.lyrics && track.lyrics.trim() && parseLyrics(track.lyrics, track.duration).length);
+          const items = (track.lyrics && track.lyrics.trim()) ? parseLyrics(track.lyrics, track.duration) : [];
+          const hasLyrics = items.length > 0;
           const useLyrics = !!(settings.carplayLyrics && hasLyrics);
           const lineNow = activeLyricText || (useLyrics ? getActiveLyricAt(track, posSec) : '');
           const titleText = track.title || 'ZHMusic';
@@ -2758,31 +2825,44 @@
           if (lastMediaSessionLyric === key) return;
           lastMediaSessionLyric = key;
 
+          clearLockScreenAnim();
+
           if (useLyrics) {
-            const dataFallback = renderLockScreenLyricsArtwork(track, posSec);
-            const ctrl = ('serviceWorker' in navigator) ? navigator.serviceWorker.controller : null;
-            const seq = ++lockScreenArtSeq;
-            const applyFallback = () => {
-              if (seq === lockScreenArtSeq) {
-                setMediaSessionMetadataNow(titleText, artistText, track.artist || 'ZHMusic', dataFallback, '512x512');
-              }
-            };
-            if (ctrl && lockScreenCanvas && lockScreenCanvas.toBlob) {
-              lockScreenCanvas.toBlob(async (blob) => {
-                if (seq !== lockScreenArtSeq) return;
-                const ok = blob ? await sendLockArtToSW(seq, blob) : false;
-                if (seq !== lockScreenArtSeq) return;
-                if (ok) {
-                  const artUrl = new URL('./lockscreen-art.jpg?v=' + seq, window.location.href).href;
-                  setMediaSessionMetadataNow(titleText, artistText, track.artist || 'ZHMusic', artUrl, '512x512');
-                } else applyFallback();
-              }, 'image/jpeg', 0.85);
-              return;
+            let curIdx = 0;
+            for (let i = 0; i < items.length; i++) {
+              if (posSec >= items[i].time) curIdx = i;
+              else break;
             }
-            applyFallback();
+            const shouldAnimate = (lockScreenLastTrackId === track.id && lockScreenLastIdx !== -1 && lockScreenLastIdx !== curIdx);
+            lockScreenLastTrackId = track.id;
+            lockScreenLastIdx = curIdx;
+
+            if (shouldAnimate) {
+              const steps = [
+                { delay: 0, p: 0.18 },
+                { delay: 95, p: 0.48 },
+                { delay: 195, p: 0.78 },
+                { delay: 300, p: 1.0 }
+              ];
+              steps.forEach((st) => {
+                if (st.delay === 0) {
+                  pushLockScreenFrame(track, titleText, artistText, posSec, st.p);
+                } else {
+                  lockScreenAnimTimers.push(setTimeout(() => {
+                    if (currentTrackId === track.id && isPlaying) {
+                      pushLockScreenFrame(track, titleText, artistText, posSec, st.p);
+                    }
+                  }, st.delay));
+                }
+              });
+            } else {
+              pushLockScreenFrame(track, titleText, artistText, posSec, 1.0);
+            }
             return;
           }
 
+          lockScreenLastTrackId = track.id;
+          lockScreenLastIdx = -1;
           setMediaSessionMetadataNow(titleText, artistText, track.artist || 'ZHMusic', track.coverUrl || '', '512x512');
         } catch (_) {}
       }
@@ -2878,16 +2958,21 @@
             updateMediaSession(track, getActiveLyricAt(track, p), p);
           });
           audioEl.addEventListener('playing', () => {
-            lastMediaSessionLyric = '';
-            const p = audioEl.currentTime || 0;
-            updateMediaSession(track, getActiveLyricAt(track, p), p);
-            setTimeout(() => {
-              if (activeSlot === slot && isPlaying) {
-                lastMediaSessionLyric = '';
-                const p2 = audioEl.currentTime || 0;
-                updateMediaSession(track, getActiveLyricAt(track, p2), p2);
-              }
-            }, 450);
+            if (track.lyrics && track.lyrics.trim()) {
+              lastMediaSessionLyric = '';
+              const p = audioEl.currentTime || 0;
+              updateMediaSession(track, getActiveLyricAt(track, p), p);
+              setTimeout(() => {
+                if (activeSlot === slot && isPlaying) {
+                  lastMediaSessionLyric = '';
+                  const p2 = audioEl.currentTime || 0;
+                  updateMediaSession(track, getActiveLyricAt(track, p2), p2);
+                }
+              }, 450);
+            } else {
+              const p = audioEl.currentTime || 0;
+              updateMediaSession(track, '', p);
+            }
           });
           audioEl.addEventListener('timeupdate', () => {
             if (activeSlot !== slot || !isPlaying) return;
