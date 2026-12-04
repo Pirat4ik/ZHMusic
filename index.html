@@ -1846,6 +1846,10 @@
         key: 'sb_publishable_aE2WpvGdw7lkFEzT5a3RFw_MCZaOP4D'
       };
       const CLOUD_BUCKET = 'ZHMUSIC';
+      // R2 keeps the audio files; Supabase remains the metadata catalog.
+      // The upload endpoint is filled after the small Cloudflare Worker is deployed.
+      const R2_PUBLIC_URL = 'https://pub-a4f899615bb34d6fa87dd74c52e45805.r2.dev';
+const R2_UPLOAD_ENDPOINT = 'https://zhmusic-r2-upload.askarsultanaly.workers.dev';
 
       const FEATURED_ARTISTS = [
         'Кайрат Нуртас',
@@ -2321,6 +2325,18 @@
       }
 
       async function uploadCloudObject(path, body, contentType) {
+        if (R2_UPLOAD_ENDPOINT) {
+          const response = await fetch(`${R2_UPLOAD_ENDPOINT}/upload/${encodeURIComponent(path)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': contentType || 'application/octet-stream' },
+            body
+          });
+          if (!response.ok) {
+            const detail = await response.text().catch(() => '');
+            throw new Error(detail || `R2 upload failed: ${response.status}`);
+          }
+          return `${R2_PUBLIC_URL}/${encodeURIComponent(path)}`;
+        }
         await cloudRequest(`/storage/v1/object/${encodeURIComponent(CLOUD_BUCKET)}/${encodeURIComponent(path)}`, {
           method: 'POST',
           headers: { 'Content-Type': contentType || 'application/octet-stream', 'x-upsert': 'true' },
