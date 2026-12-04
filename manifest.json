@@ -1,21 +1,9 @@
 {
   "name": "ZHMusic",
   "short_name": "ZHMusic",
-  "id": "zhmusic",
   "start_url": "./index.html",
-  "scope": "./",
   "display": "standalone",
   "background_color": "#121212",
   "theme_color": "#1db954",
-  "orientation": "portrait",
-  "lang": "ru",
-  "description": "Личная музыкальная библиотека ZHMusic",
-  "icons": [
-    {
-      "src": "icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
-    }
-  ]
+  "orientation": "portrait"
 }

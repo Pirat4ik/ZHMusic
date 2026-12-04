@@ -6,11 +6,6 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="ZHMusic" />
-  <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="format-detection" content="telephone=no" />
-  <meta name="theme-color" content="#121212" />
-  <link rel="apple-touch-icon" href="icon.svg" />
-  <link rel="manifest" href="manifest.json" />
   <title>ZHMusic — Кастомный Spotify без сервера</title>
   <style>
     :root {
@@ -249,34 +244,6 @@
       background: transparent;
       width: 100%;
       font-size: 14px;
-    }
-
-    .search-suggestions {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin: -6px 2px 12px;
-      color: var(--text-secondary);
-      font-size: 12px;
-    }
-    .search-suggestions[hidden] { display: none; }
-    .search-suggestions-label { margin-right: 2px; }
-    .search-suggestion {
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 5px 10px;
-      background: var(--bg-card);
-      color: var(--text-primary);
-      cursor: pointer;
-      font: inherit;
-      transition: border-color .15s, background .15s;
-    }
-    .search-suggestion:hover,
-    .search-suggestion:focus-visible {
-      border-color: var(--accent);
-      background: var(--accent-soft);
-      outline: none;
     }
 
     .pill-tabs {
@@ -1305,49 +1272,15 @@
     }
 
     @media (max-width: 520px) {
-      .topbar {
-        flex-wrap: wrap;
-        align-items: stretch;
-        justify-content: flex-start;
-        gap: 8px;
-        padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 10px;
-      }
-      .brand {
-        width: 100%;
-        flex: 0 0 100%;
-        min-width: 0;
-      }
-      .topbar-actions {
-        width: 100%;
-        flex-wrap: wrap;
-        justify-content: stretch;
-        gap: 8px;
-        overflow: visible;
-      }
-      .topbar-actions > * {
-        flex: 1 1 calc(50% - 4px);
-        min-width: 0;
-      }
-      .topbar-actions #btnUploadTrigger {
-        flex-basis: 100%;
-      }
-      .topbar-actions .btn,
-      .topbar-actions .profile-pill {
-        min-height: 42px;
-        justify-content: center;
-        white-space: nowrap;
-        touch-action: manipulation;
-      }
+      .topbar { padding: 10px 12px; }
       .main-area { padding: 12px 12px 20px; }
       .upload-banner { flex-direction: column; align-items: flex-start; }
-      .pill-tabs {
-        padding-right: 16px;
-        scrollbar-width: none;
-      }
-      .pill-tabs::-webkit-scrollbar { display: none; }
     }
   </style>
-</head>
+<link rel="manifest" href="manifest.json" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  </head>
 <body>
   <div class="app-shell">
     <!-- Topbar -->
@@ -1384,7 +1317,6 @@
             <input id="searchInput" type="search" placeholder="Поиск" />
           </div>
         </div>
-        <div class="search-suggestions" id="searchSuggestions" hidden></div>
 
         <div class="pill-tabs" id="playlistPills"></div>
 
@@ -1648,6 +1580,18 @@
                 <button class="btn btn-ghost" id="btnClearPin" type="button" style="padding:5px 10px;font-size:12px;display:none;">Сбросить</button>
               </div>
             </div>
+            <div class="setting-row" style="flex-direction:column;align-items:stretch;gap:8px;">
+              <div>
+                <div class="setting-label">Бесплатное облако публикаций (Supabase)</div>
+                <div class="setting-sub">Хранит опубликованные треки, обложки и таймлайны онлайн для всех телефонов</div>
+              </div>
+              <input id="cloudUrlInput" type="url" placeholder="https://xxxx.supabase.co" style="width:100%;padding:8px 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg-card);font-size:13px;outline:none;" />
+              <input id="cloudKeyInput" type="password" placeholder="Supabase Anon Public Key" style="width:100%;padding:8px 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg-card);font-size:13px;outline:none;" />
+              <div style="display:flex;gap:8px;">
+                <button class="btn btn-primary" id="btnSaveCloud" type="button" style="padding:6px 12px;font-size:12px;">Подключить облако</button>
+                <button class="btn btn-ghost" id="btnSyncCloud" type="button" style="padding:6px 12px;font-size:12px;">Обновить список</button>
+              </div>
+            </div>
             <div class="setting-row">
               <div>
                 <div class="setting-label">Синхронизация устройств</div>
@@ -1657,26 +1601,6 @@
                 <button class="btn btn-ghost" id="btnExportProfile" type="button" style="padding:5px 10px;font-size:12px;">Экспорт</button>
                 <button class="btn btn-ghost" id="btnImportProfile" type="button" style="padding:5px 10px;font-size:12px;">Импорт</button>
                 <input id="profileInput" type="file" accept=".zhprofile,.json" hidden />
-              </div>
-            </div>
-          </div>
-
-          <div class="settings-card">
-            <h3>Бесплатное облако публикаций</h3>
-            <p class="setting-sub" style="margin:0 0 12px;">Общие треки для всех пользователей через Supabase Storage.</p>
-            <div class="setting-row" style="display:block;">
-              <div class="setting-label">Project URL</div>
-              <input id="cloudUrlInput" type="url" placeholder="https://ваш-проект.supabase.co" autocomplete="off" style="width:100%;margin-top:6px;" />
-            </div>
-            <div class="setting-row" style="display:block;">
-              <div class="setting-label">Publishable / Anon public key</div>
-              <input id="cloudKeyInput" type="password" placeholder="sb_publishable_..." autocomplete="off" style="width:100%;margin-top:6px;" />
-            </div>
-            <div class="setting-row" style="margin-top:10px;">
-              <span class="setting-sub" id="cloudStatusLabel">Проверяем подключение…</span>
-              <div style="display:flex;gap:6px;">
-                <button class="btn btn-primary" id="btnCloudConnect" type="button" style="padding:6px 10px;font-size:12px;">Подключить облако</button>
-                <button class="btn btn-ghost" id="btnCloudRefresh" type="button" style="padding:6px 10px;font-size:12px;">Обновить</button>
               </div>
             </div>
           </div>
@@ -1841,15 +1765,6 @@
       const DB_NAME = 'mywave_audio_db';
       const DB_VERSION = 1;
       const STORE_TRACKS = 'tracks';
-      const CLOUD_DEFAULTS = {
-        url: 'https://jatejgmtrvefipkgurxw.supabase.co',
-        key: 'sb_publishable_aE2WpvGdw7lkFEzT5a3RFw_MCZaOP4D'
-      };
-      const CLOUD_BUCKET = 'ZHMUSIC';
-      // R2 keeps the audio files; Supabase remains the metadata catalog.
-      // The upload endpoint is filled after the small Cloudflare Worker is deployed.
-      const R2_PUBLIC_URL = 'https://pub-a4f899615bb34d6fa87dd74c52e45805.r2.dev';
-const R2_UPLOAD_ENDPOINT = 'https://zhmusic-r2-upload.askarsultanaly.workers.dev';
 
       const FEATURED_ARTISTS = [
         'Кайрат Нуртас',
@@ -1901,6 +1816,8 @@ const R2_UPLOAD_ENDPOINT = 'https://zhmusic-r2-upload.askarsultanaly.workers.dev
         carplayLyrics: true,
         quality: '320',
         notifications: true,
+        cloudUrl: 'https://jatejgmtrvefipkgurxw.supabase.co',
+        cloudKey: 'sb_publishable_aE2WpvGdw7lkFEzT5a3RFw_MCZaOP4D',
         accent: '#1db954',
         accentHover: '#1ed760',
         theme: 'spotify',
@@ -1921,7 +1838,6 @@ const R2_UPLOAD_ENDPOINT = 'https://zhmusic-r2-upload.askarsultanaly.workers.dev
       let isPlaying = false;
       let shuffle = false;
       let repeat = false;
-      let cloudConfig = null;
 
       // Web Audio Engine state
       let audioCtx = null;
@@ -1944,16 +1860,12 @@ const R2_UPLOAD_ENDPOINT = 'https://zhmusic-r2-upload.askarsultanaly.workers.dev
       const trackListEl = $('trackList');
       const playlistPillsEl = $('playlistPills');
       const searchInputEl = $('searchInput');
-      const searchSuggestionsEl = $('searchSuggestions');
       const fileInputEl = $('fileInput');
       const coverInputEl = $('coverInput');
       const seekSliderEl = $('seekSlider');
       const volumeSliderEl = $('volumeSlider');
       const lyricsBodyEl = $('lyricsBody');
       const toastEl = $('toast');
-      const cloudUrlInputEl = $('cloudUrlInput');
-      const cloudKeyInputEl = $('cloudKeyInput');
-      const cloudStatusEl = $('cloudStatusLabel');
 
       function loadSettings() {
         try {
@@ -2258,210 +2170,6 @@ const R2_UPLOAD_ENDPOINT = 'https://zhmusic-r2-upload.askarsultanaly.workers.dev
         showToast._t = setTimeout(() => toastEl.classList.remove('show'), 2400);
       }
 
-      function loadCloudConfig() {
-        try {
-          const raw = localStorage.getItem('zhmusic_cloud_config');
-          const saved = raw ? JSON.parse(raw) : {};
-          return {
-            url: String(saved.url || CLOUD_DEFAULTS.url).replace(/\/$/, ''),
-            key: String(saved.key || CLOUD_DEFAULTS.key)
-          };
-        } catch (_) {
-          return { ...CLOUD_DEFAULTS };
-        }
-      }
-
-      function saveCloudConfig(config) {
-        cloudConfig = { url: String(config.url || '').replace(/\/$/, ''), key: String(config.key || '') };
-        try { localStorage.setItem('zhmusic_cloud_config', JSON.stringify(cloudConfig)); } catch (_) {}
-        if (cloudUrlInputEl) cloudUrlInputEl.value = cloudConfig.url;
-        if (cloudKeyInputEl) cloudKeyInputEl.value = cloudConfig.key;
-      }
-
-      function setCloudStatus(text, ok = false) {
-        if (!cloudStatusEl) return;
-        cloudStatusEl.textContent = text;
-        cloudStatusEl.style.color = ok ? 'var(--accent)' : 'var(--text-secondary)';
-      }
-
-      function cloudHeaders(extra = {}) {
-        return {
-          apikey: cloudConfig.key,
-          Authorization: `Bearer ${cloudConfig.key}`,
-          ...extra
-        };
-      }
-
-      async function cloudRequest(path, options = {}) {
-        if (!cloudConfig || !cloudConfig.url || !cloudConfig.key) throw new Error('Cloud is not configured');
-        const response = await fetch(`${cloudConfig.url}${path}`, {
-          ...options,
-          cache: 'no-store',
-          headers: cloudHeaders(options.headers || {})
-        });
-        if (!response.ok) {
-          const detail = await response.text().catch(() => '');
-          throw new Error(detail || `Cloud request failed: ${response.status}`);
-        }
-        return response;
-      }
-
-      function dataUrlToBlob(dataUrl) {
-        const match = String(dataUrl || '').match(/^data:([^;]+);base64,(.*)$/);
-        if (!match) return null;
-        const binary = atob(match[2]);
-        const bytes = new Uint8Array(binary.length);
-        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-        return new Blob([bytes], { type: match[1] });
-      }
-
-      function cloudFileExtension(track) {
-        const type = String(track.mimeType || '').toLowerCase();
-        if (type.includes('mpeg') || type.includes('mp3')) return 'mp3';
-        if (type.includes('mp4') || type.includes('m4a')) return 'm4a';
-        if (type.includes('ogg')) return 'ogg';
-        if (type.includes('aac')) return 'aac';
-        return 'wav';
-      }
-
-      async function uploadCloudObject(path, body, contentType) {
-        if (R2_UPLOAD_ENDPOINT) {
-          const response = await fetch(`${R2_UPLOAD_ENDPOINT}/upload/${encodeURIComponent(path)}`, {
-            method: 'POST',
-            headers: { 'Content-Type': contentType || 'application/octet-stream' },
-            body
-          });
-          if (!response.ok) {
-            const detail = await response.text().catch(() => '');
-            throw new Error(detail || `R2 upload failed: ${response.status}`);
-          }
-          return `${R2_PUBLIC_URL}/${encodeURIComponent(path)}`;
-        }
-        await cloudRequest(`/storage/v1/object/${encodeURIComponent(CLOUD_BUCKET)}/${encodeURIComponent(path)}`, {
-          method: 'POST',
-          headers: { 'Content-Type': contentType || 'application/octet-stream', 'x-upsert': 'true' },
-          body
-        });
-        return `${cloudConfig.url}/storage/v1/object/public/${encodeURIComponent(CLOUD_BUCKET)}/${encodeURIComponent(path)}`;
-      }
-
-      async function connectCloud(showMessage = true) {
-        const url = (cloudUrlInputEl && cloudUrlInputEl.value.trim()) || CLOUD_DEFAULTS.url;
-        const key = (cloudKeyInputEl && cloudKeyInputEl.value.trim()) || CLOUD_DEFAULTS.key;
-        if (!/^https:\/\//i.test(url) || !key) {
-          setCloudStatus('Введите Project URL и публичный ключ');
-          return false;
-        }
-        saveCloudConfig({ url, key });
-        setCloudStatus('Проверяем подключение…');
-        try {
-          await cloudRequest('/rest/v1/zhmusic_tracks?select=id&limit=1');
-          setCloudStatus('Облако подключено', true);
-          if (showMessage) showToast('Supabase подключён');
-          await refreshCloudTracks();
-          return true;
-        } catch (err) {
-          setCloudStatus('Не удалось подключиться: проверьте таблицу и ключ');
-          if (showMessage) showToast('Не удалось подключить облако');
-          return false;
-        }
-      }
-
-      async function refreshCloudTracks() {
-        if (!cloudConfig) return;
-        try {
-          const response = await cloudRequest('/rest/v1/zhmusic_tracks?select=id,title,artist,duration,palette,cover_url,audio_url,lyrics&order=created_at.desc&limit=100');
-          const rows = await response.json();
-          const cachedTracks = new Map(tracks.map((track) => [track.id, track]));
-          const cloudTracks = (Array.isArray(rows) ? rows : []).map((row) => ({
-            ...(cachedTracks.get(row.id) || {}),
-            id: row.id,
-            title: row.title || 'Без названия',
-            artist: row.artist || 'ZHMusic',
-            ownerProfile: 'default',
-            duration: Number(row.duration) || 0,
-            palette: row.palette || PALETTES[0],
-            coverUrl: row.cover_url || '',
-            streamUrl: row.audio_url || '',
-            lyrics: row.lyrics || '',
-            liked: cachedTracks.get(row.id)?.liked || false,
-            playlists: cachedTracks.get(row.id)?.playlists || [],
-            isDemo: false,
-            isCloud: true,
-            mimeType: cachedTracks.get(row.id)?.mimeType || 'audio/mpeg',
-            offlineAvailable: !!cachedTracks.get(row.id)?.arrayBuffer
-          })).filter((track) => track.streamUrl);
-          const cloudIds = new Set(cloudTracks.map((track) => track.id));
-          tracks = [...cloudTracks, ...tracks.filter((track) => !cloudIds.has(track.id) && !track.isCloud)];
-          renderTrackList();
-          renderRecommendations();
-          updatePlayerUI();
-          setCloudStatus(`Облако подключено · ${cloudTracks.length} треков`, true);
-        } catch (_) {
-          setCloudStatus('Облако подключено, но список треков недоступен');
-        }
-      }
-
-      async function saveCloudTrackOffline(track) {
-        if (!track || !track.streamUrl) return;
-        if (track.arrayBuffer) {
-          track.offlineAvailable = true;
-          await dbPutTrack(track);
-          showToast('Трек уже сохранён офлайн');
-          renderTrackList();
-          return;
-        }
-        showToast('Сохраняем трек для офлайн-прослушивания…');
-        try {
-          const response = await fetch(track.streamUrl, { cache: 'no-store' });
-          if (!response.ok) throw new Error(`Download failed: ${response.status}`);
-          const arrayBuffer = await response.arrayBuffer();
-          if (!arrayBuffer.byteLength) throw new Error('Empty audio file');
-          track.arrayBuffer = arrayBuffer;
-          track.offlineAvailable = true;
-          track.isCloud = true;
-          const contentType = response.headers.get('content-type');
-          if (contentType && contentType.startsWith('audio/')) track.mimeType = contentType;
-          await dbPutTrack(track);
-          renderTrackList();
-          showToast('Трек сохранён — теперь доступен без интернета');
-        } catch (_) {
-          showToast('Не удалось сохранить трек офлайн');
-        }
-      }
-
-      async function publishTrackToCloud(track) {
-        if (!track || !cloudConfig) throw new Error('Cloud is not configured');
-        let rawAudio = track.arrayBuffer;
-        if (!rawAudio) {
-          const buf = await getAudioBuffer(track);
-          rawAudio = audioBufferToWavArrayBuffer(buf);
-        }
-        const extension = cloudFileExtension(track);
-        const audioPath = `${track.id}.${extension}`;
-        const audioUrl = await uploadCloudObject(audioPath, rawAudio, track.mimeType || 'audio/wav');
-        let coverUrl = track.coverUrl || '';
-        const coverBlob = dataUrlToBlob(coverUrl);
-        if (coverBlob) {
-          coverUrl = await uploadCloudObject(`${track.id}.cover`, coverBlob, coverBlob.type || 'image/jpeg');
-        }
-        await cloudRequest('/rest/v1/zhmusic_tracks', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' },
-          body: JSON.stringify({
-            id: track.id,
-            title: track.title,
-            artist: track.artist || getCurrentUserObj().name || 'ZHMusic',
-            duration: track.duration || 0,
-            palette: track.palette || PALETTES[0],
-            cover_url: coverUrl,
-            audio_url: audioUrl,
-            lyrics: track.lyrics || ''
-          })
-        });
-        return { audioUrl, coverUrl };
-      }
-
       function formatTime(sec) {
         if (!Number.isFinite(sec) || sec < 0) return '0:00';
         const m = Math.floor(sec / 60);
@@ -2633,12 +2341,14 @@ const R2_UPLOAD_ENDPOINT = 'https://zhmusic-r2-upload.askarsultanaly.workers.dev
         if (!track || !track.lyrics || !track.lyrics.trim()) {
           lyricsBodyEl.innerHTML = '<p style="color:var(--text-secondary);font-size:13px;padding:16px 4px;">Для этого трека текст ещё не добавлен. Нажмите «Текст» или откройте «Таймлайн».</p>';
           lastActiveLyricIdx = -1;
+        lastMediaSessionLyric = '';
           return;
         }
 
         if (settings.lyricsMode === 'plain') {
           lyricsBodyEl.innerHTML = `<div class="lyrics-plain">${escapeHtml(stripLrcTags(track.lyrics))}</div>`;
           lastActiveLyricIdx = -1;
+        lastMediaSessionLyric = '';
           return;
         }
 
@@ -2656,6 +2366,7 @@ const R2_UPLOAD_ENDPOINT = 'https://zhmusic-r2-upload.askarsultanaly.workers.dev
             `<div class="lyric-line" data-idx="${idx}" data-time="${item.time}">${escapeHtml(item.text)}</div>`
           ).join('')}</div>`;
           lastActiveLyricIdx = -1;
+        lastMediaSessionLyric = '';
         }
 
         const lineEls = lyricsBodyEl.querySelectorAll('.lyric-line');
@@ -2667,7 +2378,7 @@ const R2_UPLOAD_ENDPOINT = 'https://zhmusic-r2-upload.askarsultanaly.workers.dev
         if (activeIdx !== lastActiveLyricIdx && lineEls[activeIdx]) {
           lastActiveLyricIdx = activeIdx;
           lineEls[activeIdx].scrollIntoView({ behavior: 'smooth', block: 'center' });
-          updateMediaSession(track, items[activeIdx].text);
+          updateMediaSession(track, items[activeIdx].text, currentSec);
         }
       }
 
@@ -2749,8 +2460,17 @@ const R2_UPLOAD_ENDPOINT = 'https://zhmusic-r2-upload.askarsultanaly.workers.dev
       function updateTimelinePlayhead(posSec) {
         const pxPerSec = settings.tlZoom || 40;
         const playheadEl = $('tlPlayhead');
+        const y = posSec * pxPerSec;
         if (playheadEl) {
-          playheadEl.style.top = (posSec * pxPerSec) + 'px';
+          playheadEl.style.top = y + 'px';
+        }
+        const scrollEl = $('timelineScroll');
+        if (scrollEl && isPlaying && !activeDrag) {
+          const viewTop = scrollEl.scrollTop;
+          const viewH = scrollEl.clientHeight;
+          if (y < viewTop + 30 || y > viewTop + viewH - 60) {
+            scrollEl.scrollTop = Math.max(0, y - viewH * 0.35);
+          }
         }
         const track = tracks.find((t) => t.id === currentTrackId);
         if (!track) return;
@@ -2766,7 +2486,6 @@ const R2_UPLOAD_ENDPOINT = 'https://zhmusic-r2-upload.askarsultanaly.workers.dev
       function ensureAudioContext() {
         if (!audioCtx) {
           const AC = window.AudioContext || window.webkitAudioContext;
-          if (!AC) throw new Error('Web Audio API недоступен');
           audioCtx = new AC();
           masterGain = audioCtx.createGain();
           masterGain.gain.value = settings.volume;
@@ -2775,17 +2494,8 @@ const R2_UPLOAD_ENDPOINT = 'https://zhmusic-r2-upload.askarsultanaly.workers.dev
           masterGain.connect(analyser);
           analyser.connect(audioCtx.destination);
         }
-        return audioCtx;
-      }
-
-      async function unlockAudioOutput() {
-        try {
-          ensureAudioContext();
-          if (audioCtx.state !== 'running') await audioCtx.resume();
-          return audioCtx.state === 'running';
-        } catch (_) {
-          showToast('Нажмите кнопку воспроизведения ещё раз');
-          return false;
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
         }
       }
 
@@ -2808,12 +2518,10 @@ const R2_UPLOAD_ENDPOINT = 'https://zhmusic-r2-upload.askarsultanaly.workers.dev
       function stopSlot(slot) {
         if (!slot) return;
         if (slot.fadeTimer) { clearInterval(slot.fadeTimer); slot.fadeTimer = null; }
+        if (slot.bgTimer) { clearInterval(slot.bgTimer); slot.bgTimer = null; }
         if (slot.audioEl) {
           try { slot.audioEl.onended = null; slot.audioEl.pause(); slot.audioEl.src = ''; } catch (_) {}
-          if (slot.objectUrl) {
-            try { URL.revokeObjectURL(slot.objectUrl); } catch (_) {}
-            slot.objectUrl = '';
-          }
+          if (slot.blobUrl) { try { URL.revokeObjectURL(slot.blobUrl); } catch (_) {} }
           return;
         }
         try { slot.source.onended = null; slot.source.stop(); } catch (_) {}
@@ -2828,7 +2536,11 @@ const R2_UPLOAD_ENDPOINT = 'https://zhmusic-r2-upload.askarsultanaly.workers.dev
         slotRef.fadeTimer = setInterval(() => {
           step++;
           const t = Math.min(1, step / steps);
-          audioEl.volume = Math.max(0, Math.min(1, fromVol + (toVol - fromVol) * t));
+          const eased = toVol >= fromVol ? sampleCurveProgress(t) : (1 - sampleCurveProgress(t));
+          const target = toVol >= fromVol
+            ? fromVol + (toVol - fromVol) * eased
+            : toVol + (fromVol - toVol) * eased;
+          audioEl.volume = Math.max(0, Math.min(1, target));
           if (t >= 1) {
             clearInterval(slotRef.fadeTimer);
             slotRef.fadeTimer = null;
@@ -2880,29 +2592,181 @@ const R2_UPLOAD_ENDPOINT = 'https://zhmusic-r2-upload.askarsultanaly.workers.dev
         gainNode.gain.setValueCurveAtTime(curve, now, duration);
       }
 
-      // CarPlay / Lock Screen Media Session API
+      function getActiveLyricAt(track, posSec) {
+        if (!track || !track.lyrics || !track.lyrics.trim()) return '';
+        const items = parseLyrics(track.lyrics, track.duration);
+        if (!items.length) return '';
+        let active = items[0].text;
+        for (let i = 0; i < items.length; i++) {
+          if (posSec >= items[i].time) active = items[i].text;
+          else break;
+        }
+        return active;
+      }
+
+      function getNextLyricAt(track, posSec) {
+        if (!track || !track.lyrics || !track.lyrics.trim()) return '';
+        const items = parseLyrics(track.lyrics, track.duration);
+        for (let i = 0; i < items.length; i++) {
+          if (items[i].time > posSec) return items[i].text;
+        }
+        return '';
+      }
+
+      // CarPlay / Lock Screen Media Session API with Live Moving Lyrics Artwork
       let lastMediaSessionLyric = '';
-      function updateMediaSession(track, activeLyricText = '') {
+      let lockScreenCanvas = null;
+
+      function renderLockScreenLyricsArtwork(track, posSec) {
+        if (!track || !track.lyrics || !track.lyrics.trim()) return track.coverUrl || '';
+        const items = parseLyrics(track.lyrics, track.duration);
+        if (!items.length) return track.coverUrl || '';
+        let idx = 0;
+        for (let i = 0; i < items.length; i++) {
+          if (posSec >= items[i].time) idx = i;
+          else break;
+        }
+        if (!lockScreenCanvas) {
+          lockScreenCanvas = document.createElement('canvas');
+          lockScreenCanvas.width = 512;
+          lockScreenCanvas.height = 512;
+        }
+        const W = 320, H = 320;
+        const ctx = lockScreenCanvas.getContext('2d');
+        ctx.setTransform(512 / 320, 0, 0, 512 / 320, 0, 0);
+        // Фон как в караоке на вкладке «Плеер»
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, W, H);
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+
+        const PAD = 22, MAXW = W - PAD * 2, GAP = 16;
+        const fam = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        const wrapText = (text, font, maxLines) => {
+          ctx.font = font;
+          const words = (text || '').trim().split(/\s+/).filter(Boolean);
+          const out = [];
+          let line = '';
+          for (const w of words) {
+            const test = line ? line + ' ' + w : w;
+            if (ctx.measureText(test).width > MAXW && line) { out.push(line); line = w; }
+            else line = test;
+          }
+          if (line) out.push(line);
+          return out.slice(0, maxLines);
+        };
+
+        // Размер шрифта: уменьшаем, если текущая строка очень длинная
+        let fs = 28;
+        let font = `800 ${fs}px ${fam}`;
+        if (wrapText(items[idx].text, font, 9).length > 3) { fs = 23; font = `800 ${fs}px ${fam}`; }
+        const lh = Math.round(fs * 1.22);
+        const blockOf = (i) => {
+          const lines = wrapText(items[i].text, font, 3);
+          return { lines, h: lines.length * lh };
+        };
+
+        const active = blockOf(idx);
+        const activeTop = 112; // текущая строка чуть выше середины
+        const draw = (blk, top, color) => {
+          ctx.font = font;
+          ctx.fillStyle = color;
+          blk.lines.forEach((l, li) => ctx.fillText(l, PAD, top + li * lh + fs));
+        };
+
+        // предыдущая строка (серая) — над текущей
+        if (idx > 0) {
+          const prev = blockOf(idx - 1);
+          draw(prev, activeTop - GAP - prev.h, 'rgba(255,255,255,0.38)');
+        }
+        // текущая строка (белая)
+        draw(active, activeTop, '#ffffff');
+        // следующие строки (серые), последние обрезаются снизу
+        let y = activeTop + active.h + GAP;
+        for (let i = idx + 1; i < items.length && y < H; i++) {
+          const blk = blockOf(i);
+          draw(blk, y, i === idx + 1 ? 'rgba(255,255,255,0.38)' : 'rgba(255,255,255,0.28)');
+          y += blk.h + GAP;
+        }
+        // мягкое затухание сверху и снизу
+        const gTop = ctx.createLinearGradient(0, 0, 0, 40);
+        gTop.addColorStop(0, 'rgba(0,0,0,1)'); gTop.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = gTop; ctx.fillRect(0, 0, W, 40);
+        const gBot = ctx.createLinearGradient(0, H - 60, 0, H);
+        gBot.addColorStop(0, 'rgba(0,0,0,0)'); gBot.addColorStop(1, 'rgba(0,0,0,1)');
+        ctx.fillStyle = gBot; ctx.fillRect(0, H - 60, W, 60);
+
+        return lockScreenCanvas.toDataURL('image/jpeg', 0.85);
+      }
+
+      // Регистрация Service Worker — он отдаёт картинку с текстом для экрана блокировки
+      if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
+      function sendLockArtToSW(seq, blob) {
+        return new Promise((resolve) => {
+          const target = navigator.serviceWorker && navigator.serviceWorker.controller;
+          if (!target) return resolve(false);
+          try {
+            const ch = new MessageChannel();
+            const timer = setTimeout(() => resolve(false), 800);
+            ch.port1.onmessage = (ev) => { clearTimeout(timer); resolve(!!(ev.data && ev.data.ok)); };
+            target.postMessage({ type: 'SET_LOCK_ART', id: seq, blob }, [ch.port2]);
+          } catch (_) { resolve(false); }
+        });
+      }
+
+      let lockScreenArtSeq = 0;
+      function setMediaSessionMetadataNow(titleText, artistText, albumText, artSrc, artSize = '320x320') {
+        const artType = artSrc && artSrc.startsWith('data:image/png') ? 'image/png' : 'image/jpeg';
+        const art = artSrc ? [{ src: artSrc, sizes: artSize, type: artType }] : [];
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: titleText,
+          artist: artistText,
+          album: albumText,
+          artwork: art
+        });
+        navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused';
+      }
+
+      function updateMediaSession(track, activeLyricText = '', posSec = 0) {
         if (!('mediaSession' in navigator) || !track) return;
         try {
-          const art = [];
-          if (track.coverUrl) {
-            art.push({ src: track.coverUrl, sizes: '512x512', type: 'image/jpeg' });
-          }
-          const subtitle = (settings.carplayLyrics && activeLyricText)
-            ? activeLyricText
-            : (track.artist || 'ZHMusic');
-          if (lastMediaSessionLyric === subtitle && navigator.mediaSession.metadata && navigator.mediaSession.metadata.title === track.title) {
+          const hasLyrics = !!(track.lyrics && track.lyrics.trim() && parseLyrics(track.lyrics, track.duration).length);
+          const useLyrics = !!(settings.carplayLyrics && hasLyrics);
+          const lineNow = activeLyricText || (useLyrics ? getActiveLyricAt(track, posSec) : '');
+          const titleText = track.title || 'ZHMusic';
+          const artistText = (useLyrics && lineNow) ? lineNow : (track.artist || 'ZHMusic');
+          const key = `${track.id}|${useLyrics ? 1 : 0}|${lineNow}|${artistText}`;
+          if (lastMediaSessionLyric === key) return;
+          lastMediaSessionLyric = key;
+
+          if (useLyrics) {
+            const dataFallback = renderLockScreenLyricsArtwork(track, posSec);
+            const ctrl = ('serviceWorker' in navigator) ? navigator.serviceWorker.controller : null;
+            const seq = ++lockScreenArtSeq;
+            const applyFallback = () => {
+              if (seq === lockScreenArtSeq) {
+                setMediaSessionMetadataNow(titleText, artistText, track.artist || 'ZHMusic', dataFallback, '512x512');
+              }
+            };
+            if (ctrl && lockScreenCanvas && lockScreenCanvas.toBlob) {
+              lockScreenCanvas.toBlob(async (blob) => {
+                if (seq !== lockScreenArtSeq) return;
+                const ok = blob ? await sendLockArtToSW(seq, blob) : false;
+                if (seq !== lockScreenArtSeq) return;
+                if (ok) {
+                  const artUrl = new URL('./lockscreen-art.jpg?v=' + seq, window.location.href).href;
+                  setMediaSessionMetadataNow(titleText, artistText, track.artist || 'ZHMusic', artUrl, '512x512');
+                } else applyFallback();
+              }, 'image/jpeg', 0.85);
+              return;
+            }
+            applyFallback();
             return;
           }
-          lastMediaSessionLyric = subtitle;
-          navigator.mediaSession.metadata = new MediaMetadata({
-            title: track.title,
-            artist: subtitle,
-            album: track.artist || 'ZHMusic',
-            artwork: art
-          });
-          navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused';
+
+          setMediaSessionMetadataNow(titleText, artistText, track.artist || 'ZHMusic', track.coverUrl || '', '512x512');
         } catch (_) {}
       }
 
@@ -2932,18 +2796,13 @@ const R2_UPLOAD_ENDPOINT = 'https://zhmusic-r2-upload.askarsultanaly.workers.dev
         if (!track) return;
 
         ensureAudioContext();
-        // Start resuming synchronously from the tap/click. iOS may reject
-        // audio if resume() is only called after an asynchronous decode.
-        const audioResumePromise = audioCtx.state === 'suspended'
-          ? audioCtx.resume().catch(() => {})
-          : Promise.resolve();
         const now = audioCtx.currentTime;
 
-        if (track.streamUrl || (track.arrayBuffer && !track.isDemo)) {
-          const useOfflineCopy = !!track.arrayBuffer && !track.isDemo;
-          const objectUrl = useOfflineCopy ? URL.createObjectURL(
-            new Blob([track.arrayBuffer], { type: track.mimeType || 'audio/mpeg' })
-          ) : '';
+        const localBlobUrl = (!track.streamUrl && track.arrayBuffer)
+          ? URL.createObjectURL(new Blob([track.arrayBuffer]))
+          : '';
+        const audioSrc = track.streamUrl || localBlobUrl;
+        if (audioSrc) {
           const cfSec = (useCrossfade && activeSlot && isPlaying)
             ? Math.min(settings.crossfadeSec, Math.max(0, (track.duration || 30) - offsetSec - 0.5))
             : 0;
@@ -2974,22 +2833,73 @@ const R2_UPLOAD_ENDPOINT = 'https://zhmusic-r2-upload.askarsultanaly.workers.dev
             }
           }
 
-          const audioEl = new Audio(useOfflineCopy ? objectUrl : track.streamUrl);
+          const audioEl = new Audio(audioSrc);
           audioEl.preload = 'auto';
-          audioEl.setAttribute('playsinline', '');
           const slot = {
             audioEl,
-            objectUrl,
+            blobUrl: localBlobUrl,
             trackId: track.id,
             startTime: now - offsetSec,
             offset: offsetSec,
             duration: track.duration || 30,
-            fadeTimer: null
+            fadeTimer: null,
+            bgTimer: null
           };
+          slot.bgTimer = setInterval(() => {
+            if (activeSlot !== slot || !isPlaying) return;
+            const pos = audioEl.currentTime || 0;
+            const line = getActiveLyricAt(track, pos);
+            updateMediaSession(track, line, pos);
+          }, 800);
           audioEl.addEventListener('loadedmetadata', () => {
             if (Number.isFinite(audioEl.duration) && audioEl.duration > 0) {
               slot.duration = audioEl.duration;
               track.duration = audioEl.duration;
+            }
+            lastMediaSessionLyric = '';
+            const p = audioEl.currentTime || 0;
+            updateMediaSession(track, getActiveLyricAt(track, p), p);
+          });
+          audioEl.addEventListener('playing', () => {
+            lastMediaSessionLyric = '';
+            const p = audioEl.currentTime || 0;
+            updateMediaSession(track, getActiveLyricAt(track, p), p);
+            setTimeout(() => {
+              if (activeSlot === slot && isPlaying) {
+                lastMediaSessionLyric = '';
+                const p2 = audioEl.currentTime || 0;
+                updateMediaSession(track, getActiveLyricAt(track, p2), p2);
+              }
+            }, 450);
+          });
+          audioEl.addEventListener('timeupdate', () => {
+            if (activeSlot !== slot || !isPlaying) return;
+            const pos = audioEl.currentTime || 0;
+            seekSliderEl.max = slot.duration || 100;
+            seekSliderEl.value = pos;
+            $('timeCurrent').textContent = formatTime(pos);
+            $('timeTotal').textContent = formatTime(slot.duration);
+            const pct = slot.duration > 0 ? (pos / slot.duration) * 100 : 0;
+            $('miniProgressFill').style.width = pct.toFixed(1) + '%';
+            if (settings.lyricsMode === 'karaoke') renderLyrics(pos);
+            if ($('view-timeline').classList.contains('active') && !activeDrag) updateTimelinePlayhead(pos);
+            const line = getActiveLyricAt(track, pos);
+            updateMediaSession(track, line, pos);
+            if ('mediaSession' in navigator && navigator.mediaSession.setPositionState && Number.isFinite(slot.duration) && slot.duration > 0) {
+              try {
+                navigator.mediaSession.setPositionState({
+                  duration: slot.duration,
+                  playbackRate: 1,
+                  position: Math.min(pos, slot.duration)
+                });
+              } catch (_) {}
+            }
+            const rem = slot.duration - pos;
+            const cf = settings.crossfadeSec;
+            if (!autoCrossfadeScheduled && cf > 0 && rem <= cf && slot.duration > cf + 1) {
+              autoCrossfadeScheduled = true;
+              const nextId = getNextTrackId();
+              if (nextId) playTrackById(nextId, 0, true);
             }
           });
           if (offsetSec > 0) {
@@ -3008,7 +2918,6 @@ const R2_UPLOAD_ENDPOINT = 'https://zhmusic-r2-upload.askarsultanaly.workers.dev
           try {
             await audioEl.play();
           } catch (_) {
-            stopSlot(slot);
             showToast('Не удалось воспроизвести онлайн-поток');
             return;
           }
@@ -3018,6 +2927,7 @@ const R2_UPLOAD_ENDPOINT = 'https://zhmusic-r2-upload.askarsultanaly.workers.dev
           currentTrackId = track.id;
           isPlaying = true;
           lastActiveLyricIdx = -1;
+        lastMediaSessionLyric = '';
           tlUndoStack = [];
           $('btnTlUndo').disabled = true;
           updatePlayerUI();
@@ -3079,12 +2989,7 @@ const R2_UPLOAD_ENDPOINT = 'https://zhmusic-r2-upload.askarsultanaly.workers.dev
         gain.connect(masterGain);
 
         const safeOffset = Math.max(0, Math.min(offsetSec, buffer.duration - 0.05));
-        await audioResumePromise;
-        if (audioCtx.state !== 'running') {
-          showToast('Звук заблокирован. Нажмите воспроизведение ещё раз');
-          return;
-        }
-        source.start(audioCtx.currentTime, safeOffset);
+        source.start(now, safeOffset);
 
         activeSlot = {
           source,
@@ -3099,6 +3004,7 @@ const R2_UPLOAD_ENDPOINT = 'https://zhmusic-r2-upload.askarsultanaly.workers.dev
         currentTrackId = track.id;
         isPlaying = true;
         lastActiveLyricIdx = -1;
+        lastMediaSessionLyric = '';
         tlUndoStack = [];
         $('btnTlUndo').disabled = true;
 
@@ -3189,8 +3095,8 @@ const R2_UPLOAD_ENDPOINT = 'https://zhmusic-r2-upload.askarsultanaly.workers.dev
       function startLoop() {
         cancelAnimationFrame(rafId);
         function tick() {
-          if (activeSlot && isPlaying && audioCtx) {
-            const now = audioCtx.currentTime;
+          if (activeSlot && isPlaying) {
+            const now = audioCtx ? audioCtx.currentTime : 0;
             const pos = activeSlot.audioEl
               ? Math.min(activeSlot.duration, Math.max(0, activeSlot.audioEl.currentTime))
               : Math.min(activeSlot.duration, Math.max(0, now - activeSlot.startTime));
@@ -3268,7 +3174,7 @@ const R2_UPLOAD_ENDPOINT = 'https://zhmusic-r2-upload.askarsultanaly.workers.dev
         const shapeClass = settings.coverShape === 'square' ? 'square' : (settings.coverShape === 'circle' ? 'circle' : '');
 
         if (track) {
-          updateMediaSession(track, lastMediaSessionLyric);
+          const curPosMs = getCurrentPos(); updateMediaSession(track, getActiveLyricAt(track, curPosMs), curPosMs);
           const letter = (track.title || 'M').trim().charAt(0).toUpperCase();
           $('npTitle').textContent = track.title;
           $('npArtist').textContent = track.artist || 'Локальный файл';
@@ -3300,146 +3206,6 @@ const R2_UPLOAD_ENDPOINT = 'https://zhmusic-r2-upload.askarsultanaly.workers.dev
         }
       }
 
-      // Поиск понимает кириллицу, латиницу, транслитерацию и небольшие опечатки.
-      const SEARCH_CYRILLIC_TO_LATIN = {
-        а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e', ж: 'zh', з: 'z',
-        и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r',
-        с: 's', т: 't', у: 'u', ф: 'f', х: 'h', ц: 'c', ч: 'ch', ш: 'sh', щ: 'shch',
-        ъ: '', ы: 'y', ь: '', э: 'e', ю: 'yu', я: 'ya', қ: 'q', ғ: 'g', ң: 'n',
-        ұ: 'u', ү: 'u', ө: 'o', һ: 'h', і: 'i'
-      };
-      const SEARCH_STOP_WORDS = new Set(['найди', 'найти', 'музыка', 'музыку', 'трек', 'песню', 'для', 'the', 'and']);
-
-      function normalizeSearchText(value) {
-        return String(value || '')
-          .toLocaleLowerCase()
-          .normalize('NFKD')
-          .replace(/[\u0300-\u036f]/g, '')
-          .replace(/ё/g, 'е')
-          .replace(/[^\p{L}\p{N}]+/gu, ' ')
-          .trim();
-      }
-
-      function transliterateSearchText(value) {
-        return normalizeSearchText(value).split('').map((ch) => SEARCH_CYRILLIC_TO_LATIN[ch] ?? ch).join('');
-      }
-
-      function compactSearchText(value) {
-        return normalizeSearchText(value).replace(/\s+/g, '');
-      }
-
-      function searchVariants(value) {
-        const normalized = normalizeSearchText(value);
-        const latin = transliterateSearchText(normalized);
-        const variants = [normalized, latin, compactSearchText(normalized), compactSearchText(latin)];
-        // Согласные помогают при коротком запросе вроде «сакр» → «садрадин».
-        if (latin.replace(/[^a-z0-9]/g, '').length >= 4) {
-          variants.push(latin.replace(/[aeiouy]+/g, ''));
-        }
-        return [...new Set(variants.filter((v) => v.length > 0))];
-      }
-
-      function searchTokens(value) {
-        return normalizeSearchText(value)
-          .split(/\s+/)
-          .filter((token) => token && !SEARCH_STOP_WORDS.has(token));
-      }
-
-      function levenshteinDistance(a, b) {
-        if (a === b) return 0;
-        if (!a.length) return b.length;
-        if (!b.length) return a.length;
-        let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
-        for (let i = 1; i <= a.length; i++) {
-          const row = [i];
-          for (let j = 1; j <= b.length; j++) {
-            row[j] = Math.min(
-              row[j - 1] + 1,
-              prev[j] + 1,
-              prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)
-            );
-          }
-          prev = row;
-        }
-        return prev[b.length];
-      }
-
-      function fuzzySearchScore(query, value) {
-        const qVariants = searchVariants(query).filter((q) => q.length >= 2);
-        const valueVariants = searchVariants(value);
-        let best = 0;
-        for (const q of qVariants) {
-          for (const candidate of valueVariants) {
-            if (candidate === q) best = Math.max(best, 1);
-            else if (candidate.includes(q)) best = Math.max(best, 0.99);
-
-            const words = candidate.split(/\s+/).filter(Boolean);
-            for (const word of words) {
-              if (word.startsWith(q)) best = Math.max(best, 0.96);
-              const windowLengths = [q.length, q.length - 1, q.length + 1].filter((n) => n >= 2 && n <= word.length);
-              for (const length of windowLengths) {
-                for (let i = 0; i <= word.length - length; i++) {
-                  const fragment = word.slice(i, i + length);
-                  const distance = levenshteinDistance(q, fragment);
-                  const score = 1 - (distance / Math.max(q.length, length));
-                  if (score > best) best = score;
-                }
-              }
-            }
-          }
-        }
-        return best;
-      }
-
-      function getTrackSearchScore(track, query) {
-        const tokens = searchTokens(query);
-        if (!tokens.length) return 1;
-        const fields = [
-          track.title,
-          track.artist,
-          track.mood,
-          track.situation,
-          ...(track.tags || [])
-        ].filter(Boolean);
-        const tokenScores = tokens.map((token) => Math.max(0, ...fields.map((field) => fuzzySearchScore(token, field))));
-        const phraseScore = fuzzySearchScore(query, fields.join(' '));
-        return Math.min(1, (tokenScores.reduce((sum, score) => sum + score, 0) / tokenScores.length) * 0.82 + phraseScore * 0.18);
-      }
-
-      function getSearchThreshold(query) {
-        const length = Math.max(0, ...searchVariants(query).map((v) => v.replace(/\s/g, '').length));
-        if (length <= 2) return 0.86;
-        if (length <= 4) return 0.62;
-        return 0.5;
-      }
-
-      function renderSearchSuggestions() {
-        if (!searchSuggestionsEl) return;
-        const query = searchQuery.trim();
-        if (query.length < 2) {
-          searchSuggestionsEl.hidden = true;
-          searchSuggestionsEl.innerHTML = '';
-          return;
-        }
-        const matches = tracks
-          .filter((track) => (track.ownerProfile || 'default') === 'default' || (track.ownerProfile || 'default') === activeTasteProfile)
-          .map((track) => ({ track, score: getTrackSearchScore(track, query) }))
-          .filter((item) => item.score >= 0.45)
-          .sort((a, b) => b.score - a.score)
-          .filter((item, index, all) => all.findIndex((other) => `${other.track.title}|${other.track.artist}` === `${item.track.title}|${item.track.artist}`) === index)
-          .slice(0, 3);
-
-        if (!matches.length) {
-          searchSuggestionsEl.hidden = true;
-          searchSuggestionsEl.innerHTML = '';
-          return;
-        }
-        searchSuggestionsEl.hidden = false;
-        searchSuggestionsEl.innerHTML = '<span class="search-suggestions-label">Возможно, вы имели в виду:</span>' + matches.map(({ track }) =>
-          `<button class="search-suggestion" type="button" data-search-suggestion="${escapeHtml(track.artist || track.title)}">${escapeHtml(track.artist || track.title)}</button>`
-        ).join('');
-      }
-
       function getFilteredTracks() {
         const now = Date.now();
         const weekMs = 7 * 24 * 60 * 60 * 1000;
@@ -3467,13 +3233,21 @@ const R2_UPLOAD_ENDPOINT = 'https://zhmusic-r2-upload.askarsultanaly.workers.dev
             return false;
           }
 
-          if (searchQuery) return getTrackSearchScore(t, searchQuery) >= getSearchThreshold(searchQuery);
+          if (searchQuery) {
+            const q = searchQuery.toLowerCase();
+            const haystack = [
+              t.title || '',
+              t.artist || '',
+              t.mood || '',
+              t.situation || '',
+              ...(t.tags || [])
+            ].join(' ').toLowerCase();
+            const tokens = q.split(/\s+/).filter((w) => w.length > 2 && !['найди', 'музыку', 'музыка', 'для'].includes(w));
+            if (!tokens.length) return haystack.includes(q);
+            return tokens.some((tok) => haystack.includes(tok.slice(0, 5)));
+          }
           return true;
         });
-
-        if (searchQuery) {
-          result.sort((a, b) => getTrackSearchScore(b, searchQuery) - getTrackSearchScore(a, searchQuery));
-        }
 
         if (activePlaylist === '__top__') {
           result = [...result].sort((a, b) => ((userFeedback.playCounts || {})[b.id] || 0) - ((userFeedback.playCounts || {})[a.id] || 0));
@@ -3497,11 +3271,8 @@ const R2_UPLOAD_ENDPOINT = 'https://zhmusic-r2-upload.askarsultanaly.workers.dev
 
       function renderTrackList() {
         const list = getFilteredTracks();
-        renderSearchSuggestions();
         if (!list.length) {
-          trackListEl.innerHTML = searchQuery
-            ? '<p style="color:var(--text-secondary);font-size:14px;text-align:center;padding:28px 0;">Ничего не найдено. Попробуйте подсказку или напишите название немного иначе.</p>'
-            : '<p style="color:var(--text-secondary);font-size:14px;text-align:center;padding:28px 0;">Треков пока нет. Нажмите «Загрузить треки».</p>';
+          trackListEl.innerHTML = '<p style="color:var(--text-secondary);font-size:14px;text-align:center;padding:28px 0;">Треков пока нет. Нажмите «Загрузить треки».</p>';
           return;
         }
         const shapeClass = settings.coverShape === 'square' ? 'square' : (settings.coverShape === 'circle' ? 'circle' : '');
@@ -3513,8 +3284,9 @@ const R2_UPLOAD_ENDPOINT = 'https://zhmusic-r2-upload.askarsultanaly.workers.dev
               <div class="track-art ${shapeClass}" style="background:${t.palette}">${renderArtInner(t, letter)}</div>
               <div class="track-info">
                 <div class="track-title">${escapeHtml(t.title)}</div>
-                <div class="track-meta">${escapeHtml(t.artist || 'Локальный трек')}${t.isCloud && t.arrayBuffer ? ' · Офлайн' : ''}</div>
+                <div class="track-meta">${escapeHtml(t.artist || 'Локальный трек')}</div>
               </div>
+              ${t.cloudOnly ? `<button class="btn btn-primary" data-action="downloadCloud" data-id="${t.id}" type="button" style="padding:4px 10px;font-size:11px;margin-right:4px;">⬇ Скачать</button>` : `<span style="font-size:10px;color:var(--accent);margin-right:4px;">Офлайн</span>`}
               <span class="track-duration">${formatTime(t.duration)}</span>
               <div class="track-actions">
                 <button class="icon-btn" data-action="share" data-id="${t.id}" type="button" aria-label="Опубликовать трек" title="Опубликовать (.zhmusic)">
@@ -3522,11 +3294,6 @@ const R2_UPLOAD_ENDPOINT = 'https://zhmusic-r2-upload.askarsultanaly.workers.dev
                     <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/>
                   </svg>
                 </button>
-                ${t.isCloud ? `<button class="icon-btn ${t.arrayBuffer ? 'active' : ''}" data-action="offline" data-id="${t.id}" type="button" aria-label="${t.arrayBuffer ? 'Сохранено офлайн' : 'Сохранить офлайн'}" title="${t.arrayBuffer ? 'Сохранено офлайн' : 'Сохранить для прослушивания без интернета'}">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M5 21h14"/>
-                  </svg>
-                </button>` : ''}
                 ${isOwnerProfile() ? `<button class="icon-btn" data-action="cover" data-id="${t.id}" type="button" aria-label="Фото обложки" title="Сменить фото">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>
@@ -3608,28 +3375,111 @@ const R2_UPLOAD_ENDPOINT = 'https://zhmusic-r2-upload.askarsultanaly.workers.dev
         return buffer;
       }
 
+      function getCloudConfig() {
+        const url = (settings.cloudUrl || '').trim().replace(/\/+$/, '');
+        const key = (settings.cloudKey || '').trim();
+        return (url.startsWith('https://') && key) ? { url, key } : null;
+      }
+
+      function cloudHeaders(key, extra = {}) {
+        const h = { apikey: key, ...extra };
+        if (key && key.startsWith('eyJ')) h.Authorization = `Bearer ${key}`;
+        return h;
+      }
+
+      async function syncCloudTracks(silent = false) {
+        const cfg = getCloudConfig();
+        if (!cfg) return;
+        try {
+          const resp = await fetch(`${cfg.url}/rest/v1/zhmusic_tracks?select=*&order=created_at.desc`, {
+            headers: cloudHeaders(cfg.key)
+          });
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+          const rows = await resp.json();
+          const localIds = new Set(tracks.filter((t) => !t.cloudOnly).map((t) => t.id));
+          const cloudItems = (rows || []).filter((r) => !localIds.has(r.id)).map((r, i) => ({
+            id: r.id,
+            title: r.title || 'Трек',
+            artist: r.artist || 'Владелец',
+            duration: r.duration || 0,
+            palette: r.palette || PALETTES[i % PALETTES.length],
+            coverUrl: r.cover_url || '',
+            streamUrl: r.audio_url || '',
+            lyrics: r.lyrics || '',
+            liked: false,
+            playlists: [],
+            ownerProfile: 'default',
+            cloudOnly: true,
+            isDemo: false
+          }));
+          tracks = [...tracks.filter((t) => !t.cloudOnly), ...cloudItems];
+          renderTrackList();
+          renderRecommendations();
+          if (!silent) showToast(`Синхронизировано из облака: ${cloudItems.length}`);
+        } catch (_) {
+          if (!silent) showToast('Не удалось подключиться к облаку');
+        }
+      }
+
+      async function downloadCloudTrack(track) {
+        if (!track || !track.streamUrl) return;
+        showToast(`Скачивание «${track.title}»...`);
+        try {
+          ensureAudioContext();
+          const resp = await fetch(track.streamUrl);
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+          const arrayBuffer = await resp.arrayBuffer();
+          const decoded = await audioCtx.decodeAudioData(arrayBuffer.slice(0));
+          track.arrayBuffer = arrayBuffer;
+          track.duration = decoded.duration || track.duration;
+          track.cloudOnly = false;
+          delete track.streamUrl;
+          decodedCache.set(track.id, decoded);
+          await dbPutTrack(track);
+          renderTrackList();
+          showToast(`«${track.title}» сохранён офлайн!`);
+        } catch (_) {
+          showToast('Ошибка скачивания трека');
+        }
+      }
+
       async function publishTrack(track) {
         if (!track) return;
-        if (cloudConfig) {
-          showToast('Загрузка трека в облако…');
+        const cfg = getCloudConfig();
+        if (cfg && track.arrayBuffer) {
+          showToast('Публикация в облако...');
           try {
-            const published = await publishTrackToCloud(track);
-            track.streamUrl = published.audioUrl;
-            track.coverUrl = published.coverUrl || track.coverUrl || '';
-            track.isCloud = true;
-            await refreshCloudTracks();
-            showToast('Трек опубликован в облаке');
+            const safeName = (track.title || 'track').replace(/[^a-zA-Z0-9_-]+/g, '_');
+            const audioPath = `${track.id}_${safeName}.audio`;
+            const upResp = await fetch(`${cfg.url}/storage/v1/object/zhmusic/${audioPath}`, {
+              method: 'POST',
+              headers: cloudHeaders(cfg.key, { 'Content-Type': 'application/octet-stream', 'x-upsert': 'true' }),
+              body: track.arrayBuffer
+            });
+            if (!upResp.ok) throw new Error('upload failed');
+            const publicAudioUrl = `${cfg.url}/storage/v1/object/public/zhmusic/${audioPath}`;
+            const rowResp = await fetch(`${cfg.url}/rest/v1/zhmusic_tracks`, {
+              method: 'POST',
+              headers: cloudHeaders(cfg.key, { 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' }),
+              body: JSON.stringify({
+                id: track.id,
+                title: track.title,
+                artist: track.artist || getCurrentUserObj().name,
+                duration: track.duration || 0,
+                palette: track.palette || '',
+                cover_url: track.coverUrl || '',
+                audio_url: publicAudioUrl,
+                lyrics: track.lyrics || ''
+              })
+            });
+            if (!rowResp.ok) throw new Error('db failed');
+            showToast('Опубликовано в облако для всех телефонов!');
             return;
           } catch (_) {
-            const message = String(_.message || '').toLowerCase();
-            if (message.includes('policy') || message.includes('permission') || message.includes('row-level')) {
-              showToast('Supabase запрещает загрузку: нет Storage policy');
-              setCloudStatus('Таблица подключена, но загрузка запрещена правилами Storage');
-            } else {
-              showToast('Не удалось загрузить в облако — создаём локальный пакет');
-            }
+            showToast('Ошибка облака — сохраняю локальный пакет .zhmusic');
           }
         }
+        if (!track) return;
         showToast('Подготовка пакета .zhmusic...');
         try {
           let rawAudio = track.arrayBuffer;
@@ -3719,7 +3569,6 @@ const R2_UPLOAD_ENDPOINT = 'https://zhmusic-r2-upload.askarsultanaly.workers.dev
                 liked: false,
                 playlists: activePlaylist !== 'all' ? [activePlaylist] : [],
                 isDemo: false,
-                mimeType: 'audio/wav',
                 arrayBuffer
               };
               decodedCache.set(id, decoded);
@@ -3746,7 +3595,6 @@ const R2_UPLOAD_ENDPOINT = 'https://zhmusic-r2-upload.askarsultanaly.workers.dev
               liked: false,
               playlists: activePlaylist !== 'all' ? [activePlaylist] : [],
               isDemo: false,
-              mimeType: file.type || 'audio/mpeg',
               arrayBuffer
             };
             decodedCache.set(id, decoded);
@@ -3825,6 +3673,8 @@ const R2_UPLOAD_ENDPOINT = 'https://zhmusic-r2-upload.askarsultanaly.workers.dev
 
         renderTrackList();
         updatePlayerUI();
+        if ($('cloudUrlInput')) $('cloudUrlInput').value = settings.cloudUrl || '';
+        if ($('cloudKeyInput')) $('cloudKeyInput').value = settings.cloudKey || '';
         document.querySelectorAll('#qualitySeg .seg-btn').forEach((el) => {
           el.classList.toggle('active', el.dataset.q === String(settings.quality));
         });
@@ -3934,15 +3784,6 @@ const R2_UPLOAD_ENDPOINT = 'https://zhmusic-r2-upload.askarsultanaly.workers.dev
         renderTrackList();
       });
 
-      searchSuggestionsEl.addEventListener('click', (e) => {
-        const suggestion = e.target.closest('[data-search-suggestion]');
-        if (!suggestion) return;
-        searchQuery = suggestion.dataset.searchSuggestion || '';
-        searchInputEl.value = searchQuery;
-        searchInputEl.focus();
-        renderTrackList();
-      });
-
       playlistPillsEl.addEventListener('click', (e) => {
         const btn = e.target.closest('.pill');
         if (!btn) return;
@@ -3959,10 +3800,10 @@ const R2_UPLOAD_ENDPOINT = 'https://zhmusic-r2-upload.askarsultanaly.workers.dev
           const idx = tracks.findIndex((t) => t.id === id);
           if (idx === -1) return;
 
-          if (actionBtn.dataset.action === 'share') {
+          if (actionBtn.dataset.action === 'downloadCloud') {
+            downloadCloudTrack(tracks[idx]);
+          } else if (actionBtn.dataset.action === 'share') {
             publishTrack(tracks[idx]);
-          } else if (actionBtn.dataset.action === 'offline') {
-            await saveCloudTrackOffline(tracks[idx]);
           } else if (actionBtn.dataset.action === 'cover') {
             coverTargetTrackId = id;
             coverInputEl.click();
@@ -4240,11 +4081,6 @@ const R2_UPLOAD_ENDPOINT = 'https://zhmusic-r2-upload.askarsultanaly.workers.dev
       });
 
       // Settings bindings
-      cloudConfig = loadCloudConfig();
-      saveCloudConfig(cloudConfig);
-      $('btnCloudConnect').addEventListener('click', () => connectCloud(true));
-      $('btnCloudRefresh').addEventListener('click', () => refreshCloudTracks());
-
       $('crossfadeSlider').addEventListener('input', (e) => {
         settings.crossfadeSec = parseInt(e.target.value, 10);
         saveSettings();
@@ -4321,7 +4157,6 @@ const R2_UPLOAD_ENDPOINT = 'https://zhmusic-r2-upload.askarsultanaly.workers.dev
       async function init() {
         const saved = await dbGetAllTracks();
         tracks = [...saved];
-        await connectCloud(false);
         const visible = getFilteredTracks();
         if (visible.length) {
           currentTrackId = visible[0].id;
@@ -4667,9 +4502,18 @@ const R2_UPLOAD_ENDPOINT = 'https://zhmusic-r2-upload.askarsultanaly.workers.dev
 
       updateAlgoMetricsUI();
       setupMediaSessionHandlers();
-      if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(() => {}); }
+      $('btnSaveCloud').addEventListener('click', () => {
+        settings.cloudUrl = $('cloudUrlInput').value.trim();
+        settings.cloudKey = $('cloudKeyInput').value.trim();
+        saveSettings();
+        syncCloudTracks(false);
+      });
+      $('btnSyncCloud').addEventListener('click', () => syncCloudTracks(false));
 
-      init().then(() => renderRecommendations());
+      init().then(() => {
+        renderRecommendations();
+        syncCloudTracks(true);
+      });
     })();
   </script>
 </body>
