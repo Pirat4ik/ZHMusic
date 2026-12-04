@@ -2634,67 +2634,84 @@
         const W = 320, H = 320;
         const ctx = lockScreenCanvas.getContext('2d');
         ctx.setTransform(512 / 320, 0, 0, 512 / 320, 0, 0);
-        // Фон как в караоке на вкладке «Плеер»
-        ctx.fillStyle = '#000000';
+        const grad = ctx.createLinearGradient(0, 0, W, H);
+        grad.addColorStop(0, '#0b1120');
+        grad.addColorStop(0.55, '#111827');
+        grad.addColorStop(1, '#09090b');
+        ctx.fillStyle = grad;
         ctx.fillRect(0, 0, W, H);
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'alphabetic';
 
-        const PAD = 22, MAXW = W - PAD * 2, GAP = 16;
-        const fam = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-        const wrapText = (text, font, maxLines) => {
+        const accent = settings.accent || '#1db954';
+        ctx.fillStyle = accent;
+        ctx.fillRect(22, 18, 36, 4);
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = 'rgba(255,255,255,0.55)';
+        ctx.font = '600 13px -apple-system, BlinkMacSystemFont, sans-serif';
+        ctx.fillText((track.title || '').slice(0, 30), 22, 40);
+
+        const wrapText = (text, maxW, font, maxLines) => {
           ctx.font = font;
           const words = (text || '').trim().split(/\s+/).filter(Boolean);
           const out = [];
           let line = '';
           for (const w of words) {
             const test = line ? line + ' ' + w : w;
-            if (ctx.measureText(test).width > MAXW && line) { out.push(line); line = w; }
-            else line = test;
+            if (ctx.measureText(test).width > maxW && line) {
+              out.push(line);
+              line = w;
+            } else line = test;
           }
           if (line) out.push(line);
           return out.slice(0, maxLines);
         };
 
-        // Размер шрифта: уменьшаем, если текущая строка очень длинная
-        let fs = 28;
-        let font = `800 ${fs}px ${fam}`;
-        if (wrapText(items[idx].text, font, 9).length > 3) { fs = 23; font = `800 ${fs}px ${fam}`; }
-        const lh = Math.round(fs * 1.22);
-        const blockOf = (i) => {
-          const lines = wrapText(items[i].text, font, 3);
-          return { lines, h: lines.length * lh };
-        };
-
-        const active = blockOf(idx);
-        const activeTop = 112; // текущая строка чуть выше середины
-        const draw = (blk, top, color) => {
-          ctx.font = font;
-          ctx.fillStyle = color;
-          blk.lines.forEach((l, li) => ctx.fillText(l, PAD, top + li * lh + fs));
-        };
-
-        // предыдущая строка (серая) — над текущей
-        if (idx > 0) {
-          const prev = blockOf(idx - 1);
-          draw(prev, activeTop - GAP - prev.h, 'rgba(255,255,255,0.38)');
+        const activeText = items[idx].text || '';
+        let activeFontSize = 32;
+        let activeLines = wrapText(activeText, 276, `800 ${activeFontSize}px -apple-system, BlinkMacSystemFont, sans-serif`, 5);
+        if (activeLines.length >= 4) {
+          activeFontSize = 26;
+          activeLines = wrapText(activeText, 276, `800 ${activeFontSize}px -apple-system, BlinkMacSystemFont, sans-serif`, 5);
         }
-        // текущая строка (белая)
-        draw(active, activeTop, '#ffffff');
-        // следующие строки (серые), последние обрезаются снизу
-        let y = activeTop + active.h + GAP;
-        for (let i = idx + 1; i < items.length && y < H; i++) {
-          const blk = blockOf(i);
-          draw(blk, y, i === idx + 1 ? 'rgba(255,255,255,0.38)' : 'rgba(255,255,255,0.28)');
-          y += blk.h + GAP;
+        if (activeLines.length >= 5) {
+          activeFontSize = 22;
+          activeLines = wrapText(activeText, 276, `800 ${activeFontSize}px -apple-system, BlinkMacSystemFont, sans-serif`, 6);
         }
-        // мягкое затухание сверху и снизу
-        const gTop = ctx.createLinearGradient(0, 0, 0, 40);
-        gTop.addColorStop(0, 'rgba(0,0,0,1)'); gTop.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = gTop; ctx.fillRect(0, 0, W, 40);
-        const gBot = ctx.createLinearGradient(0, H - 60, 0, H);
-        gBot.addColorStop(0, 'rgba(0,0,0,0)'); gBot.addColorStop(1, 'rgba(0,0,0,1)');
-        ctx.fillStyle = gBot; ctx.fillRect(0, H - 60, W, 60);
+
+        const lineHeight = Math.round(activeFontSize * 1.18);
+        const activeBlockH = activeLines.length * lineHeight;
+        const centerY = 164;
+        const activeStartY = Math.max(92, Math.round(centerY - (activeBlockH / 2) + activeFontSize * 0.8));
+
+        ctx.textAlign = 'center';
+
+        if (idx > 0 && activeStartY > 86) {
+          ctx.fillStyle = 'rgba(255,255,255,0.34)';
+          const prevLines = wrapText(items[idx - 1].text, 276, '600 14px -apple-system, BlinkMacSystemFont, sans-serif', 2);
+          const prevBase = activeStartY - 22 - (prevLines.length - 1) * 17;
+          prevLines.forEach((l, li) => ctx.fillText(l, 160, Math.max(66, prevBase + li * 17)));
+        }
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `800 ${activeFontSize}px -apple-system, BlinkMacSystemFont, sans-serif`;
+        activeLines.forEach((l, li) => ctx.fillText(l, 160, activeStartY + li * lineHeight));
+
+        const nextTop = activeStartY + activeLines.length * lineHeight + 14;
+        if (idx < items.length - 1 && nextTop < 272) {
+          ctx.fillStyle = 'rgba(255,255,255,0.45)';
+          const nextLines = wrapText(items[idx + 1].text, 276, '600 14px -apple-system, BlinkMacSystemFont, sans-serif', 2);
+          nextLines.forEach((l, li) => {
+            const y = nextTop + li * 17;
+            if (y < 284) ctx.fillText(l, 160, y);
+          });
+        }
+
+        ctx.textAlign = 'left';
+        const pct = track.duration > 0 ? Math.min(1, Math.max(0, posSec / track.duration)) : 0;
+        ctx.fillStyle = 'rgba(255,255,255,0.16)';
+        ctx.fillRect(22, 296, 276, 4);
+        ctx.fillStyle = accent;
+        ctx.fillRect(22, 296, 276 * pct, 4);
 
         return lockScreenCanvas.toDataURL('image/jpeg', 0.85);
       }
