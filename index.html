@@ -582,26 +582,35 @@
     .lyrics-karaoke {
       display: flex;
       flex-direction: column;
-      gap: 14px;
-      padding: 18px 4px 48px;
+      gap: 18px;
+      padding: 28px 6px 64px;
+      scroll-behavior: smooth;
     }
 
     .lyric-line {
-      font-size: 19px;
-      font-weight: 700;
-      line-height: 1.35;
-      color: rgba(255,255,255,0.34);
+      font-size: 22px;
+      font-weight: 800;
+      line-height: 1.3;
+      color: rgba(255,255,255,0.28);
       cursor: pointer;
-      transition: color 0.22s ease, transform 0.22s ease, opacity 0.22s ease;
+      filter: blur(0.6px);
+      transform: scale(0.97);
+      transition: color 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+                  opacity 0.45s ease,
+                  filter 0.45s ease;
       transform-origin: left center;
+      will-change: transform, color, filter;
     }
 
-    .lyric-line:hover { color: rgba(255,255,255,0.72); }
-    .lyric-line.past { color: rgba(255,255,255,0.48); }
+    .lyric-line:hover { color: rgba(255,255,255,0.75); filter: blur(0); }
+    .lyric-line.past { color: rgba(255,255,255,0.38); filter: blur(0.4px); }
+    .lyric-line.near { color: rgba(255,255,255,0.52); filter: blur(0); transform: scale(0.99); }
     .lyric-line.active {
       color: #ffffff;
-      transform: scale(1.03);
-      text-shadow: 0 2px 14px rgba(0,0,0,0.45);
+      filter: blur(0);
+      transform: scale(1.06) translateX(2px);
+      text-shadow: 0 4px 20px rgba(255,255,255,0.16);
     }
 
     .lyrics-plain {
@@ -1497,17 +1506,6 @@
                 <button class="seg-btn" data-cp="off" type="button">Выкл</button>
               </div>
             </div>
-            <div class="setting-row" style="margin-top:8px;">
-              <div>
-                <div class="setting-label">Вид текста на экране блокировки</div>
-                <div class="setting-sub">«Текст по словам» — строка появляется по словам в такт песне (без картинок). «Текст» — вся строка сразу. «Картинка» — большой текст в квадрате обложки.</div>
-              </div>
-              <div class="seg-group" id="lockModeSeg">
-                <button class="seg-btn active" data-lm="typed" type="button">Текст по словам</button>
-                <button class="seg-btn" data-lm="text" type="button">Текст</button>
-                <button class="seg-btn" data-lm="image" type="button">Картинка</button>
-              </div>
-            </div>
           </div>
 
           <div class="settings-card">
@@ -1825,7 +1823,6 @@
         curveP1: { x: 0.42, y: 0.0 },
         curveP2: { x: 0.58, y: 1.0 },
         carplayLyrics: true,
-        lockMode: 'typed',
         quality: '320',
         notifications: true,
         cloudUrl: 'https://jatejgmtrvefipkgurxw.supabase.co',
@@ -2353,14 +2350,12 @@
         if (!track || !track.lyrics || !track.lyrics.trim()) {
           lyricsBodyEl.innerHTML = '<p style="color:var(--text-secondary);font-size:13px;padding:16px 4px;">Для этого трека текст ещё не добавлен. Нажмите «Текст» или откройте «Таймлайн».</p>';
           lastActiveLyricIdx = -1;
-        lastMediaSessionLyric = '';
           return;
         }
 
         if (settings.lyricsMode === 'plain') {
           lyricsBodyEl.innerHTML = `<div class="lyrics-plain">${escapeHtml(stripLrcTags(track.lyrics))}</div>`;
           lastActiveLyricIdx = -1;
-        lastMediaSessionLyric = '';
           return;
         }
 
@@ -2384,6 +2379,7 @@
         const lineEls = lyricsBodyEl.querySelectorAll('.lyric-line');
         lineEls.forEach((el, idx) => {
           el.classList.toggle('active', idx === activeIdx);
+          el.classList.toggle('near', Math.abs(idx - activeIdx) === 1);
           el.classList.toggle('past', idx < activeIdx);
         });
 
@@ -2629,31 +2625,46 @@
       let lastMediaSessionLyric = '';
       let lockScreenCanvas = null;
 
-      function renderLockScreenLyricsArtwork(track, posSec) {
+      let lockScreenAnimTimers = [];
+      let lockScreenLastTrackId = '';
+      let lockScreenLastIdx = -1;
+
+      function clearLockScreenAnim() {
+        while (lockScreenAnimTimers.length) {
+          clearTimeout(lockScreenAnimTimers.pop());
+        }
+      }
+
+      function renderLockScreenLyricsArtwork(track, posSec, animProgress = 1, forcedIdx = null) {
         if (!track || !track.lyrics || !track.lyrics.trim()) return track.coverUrl || '';
         const items = parseLyrics(track.lyrics, track.duration);
         if (!items.length) return track.coverUrl || '';
         let idx = 0;
-        for (let i = 0; i < items.length; i++) {
-          if (posSec >= items[i].time) idx = i;
-          else break;
+        if (forcedIdx !== null && forcedIdx >= 0 && forcedIdx < items.length) {
+          idx = forcedIdx;
+        } else {
+          for (let i = 0; i < items.length; i++) {
+            if (posSec >= items[i].time) idx = i;
+            else break;
+          }
         }
         if (!lockScreenCanvas) {
           lockScreenCanvas = document.createElement('canvas');
-          lockScreenCanvas.width = 512;
-          lockScreenCanvas.height = 512;
         }
-        const W = 320, H = 320;
+        const W = 512, H = 512;
+        if (lockScreenCanvas.width !== W) lockScreenCanvas.width = W;
+        if (lockScreenCanvas.height !== H) lockScreenCanvas.height = H;
+
         const ctx = lockScreenCanvas.getContext('2d');
-        ctx.setTransform(512 / 320, 0, 0, 512 / 320, 0, 0);
-        // Фон как в караоке на вкладке «Плеер»
         ctx.fillStyle = '#000000';
         ctx.fillRect(0, 0, W, H);
         ctx.textAlign = 'left';
-        ctx.textBaseline = 'alphabetic';
+        ctx.textBaseline = 'top';
 
-        const PAD = 22, MAXW = W - PAD * 2, GAP = 16;
-        const fam = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        const padX = 40;
+        const maxW = W - padX * 2;
+        const fontFamily = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif';
+
         const wrapText = (text, font, maxLines) => {
           ctx.font = font;
           const words = (text || '').trim().split(/\s+/).filter(Boolean);
@@ -2661,75 +2672,120 @@
           let line = '';
           for (const w of words) {
             const test = line ? line + ' ' + w : w;
-            if (ctx.measureText(test).width > MAXW && line) { out.push(line); line = w; }
-            else line = test;
+            if (ctx.measureText(test).width > maxW && line) {
+              out.push(line);
+              line = w;
+            } else line = test;
           }
           if (line) out.push(line);
           return out.slice(0, maxLines);
         };
 
-        // Размер шрифта: уменьшаем, если текущая строка очень длинная
-        let fs = 28;
-        let font = `800 ${fs}px ${fam}`;
-        if (wrapText(items[idx].text, font, 9).length > 3) { fs = 23; font = `800 ${fs}px ${fam}`; }
-        const lh = Math.round(fs * 1.22);
-        const blockOf = (i) => {
-          const lines = wrapText(items[i].text, font, 3);
-          return { lines, h: lines.length * lh };
-        };
+        const ease = 1 - Math.pow(1 - Math.max(0, Math.min(1, animProgress)), 3);
 
-        const active = blockOf(idx);
-        const activeTop = 112; // текущая строка чуть выше середины
-        const draw = (blk, top, color) => {
-          ctx.font = font;
-          ctx.fillStyle = color;
-          blk.lines.forEach((l, li) => ctx.fillText(l, PAD, top + li * lh + fs));
-        };
+        let activeSize = 40;
+        let activeFont = `800 ${activeSize}px ${fontFamily}`;
+        let activeLines = wrapText(items[idx].text, activeFont, 4);
+        if (activeLines.length >= 4) {
+          activeSize = 34;
+          activeFont = `800 ${activeSize}px ${fontFamily}`;
+          activeLines = wrapText(items[idx].text, activeFont, 4);
+        }
+        const activeLH = Math.round(activeSize * 1.18);
 
-        // предыдущая строка (серая) — над текущей
-        if (idx > 0) {
-          const prev = blockOf(idx - 1);
-          draw(prev, activeTop - GAP - prev.h, 'rgba(255,255,255,0.38)');
+        const sideSize = 32;
+        const sideFont = `700 ${sideSize}px ${fontFamily}`;
+        const sideLH = Math.round(sideSize * 1.2);
+
+        const prev2Lines = idx > 1 ? wrapText(items[idx - 2].text, sideFont, 2) : [];
+        const prevLines = idx > 0 ? wrapText(items[idx - 1].text, sideFont, 2) : [];
+        const nextLines = idx < items.length - 1 ? wrapText(items[idx + 1].text, sideFont, 2) : [];
+        const next2Lines = idx < items.length - 2 ? wrapText(items[idx + 2].text, sideFont, 2) : [];
+
+        const gap = 22;
+        const prevH = prevLines.length ? prevLines.length * sideLH + gap : 0;
+        const activeH = activeLines.length * activeLH;
+        const targetActiveY = Math.round((H - activeH) / 2);
+
+        // Smooth upward scroll offset from previous line position
+        const slideDistance = prevLines.length ? (prevLines.length * sideLH + gap) : 64;
+        const scrollY = Math.round(slideDistance * (1 - ease));
+
+        // Alpha transitions
+        const activeAlpha = 0.42 + 0.58 * ease;
+        const prevAlpha = 1.0 - 0.58 * ease;
+        const nextAlpha = 0.30 + 0.12 * ease;
+
+        // Draw prev-2 above prev
+        let curTop = targetActiveY - prevH + scrollY;
+        if (prev2Lines.length) {
+          let y2 = curTop - gap - prev2Lines.length * sideLH;
+          ctx.fillStyle = 'rgba(255,255,255,0.22)';
+          ctx.font = sideFont;
+          prev2Lines.forEach((l) => {
+            if (y2 + sideLH > 0) ctx.fillText(l, padX, y2);
+            y2 += sideLH;
+          });
         }
-        // текущая строка (белая)
-        draw(active, activeTop, '#ffffff');
-        // следующие строки (серые), последние обрезаются снизу
-        let y = activeTop + active.h + GAP;
-        for (let i = idx + 1; i < items.length && y < H; i++) {
-          const blk = blockOf(i);
-          draw(blk, y, i === idx + 1 ? 'rgba(255,255,255,0.38)' : 'rgba(255,255,255,0.28)');
-          y += blk.h + GAP;
+
+        // Draw prev
+        if (prevLines.length) {
+          let yp = curTop;
+          ctx.fillStyle = `rgba(255,255,255,${prevAlpha.toFixed(2)})`;
+          ctx.font = sideFont;
+          prevLines.forEach((l) => {
+            ctx.fillText(l, padX, yp);
+            yp += sideLH;
+          });
         }
-        // мягкое затухание сверху и снизу
-        const gTop = ctx.createLinearGradient(0, 0, 0, 40);
-        gTop.addColorStop(0, 'rgba(0,0,0,1)'); gTop.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = gTop; ctx.fillRect(0, 0, W, 40);
-        const gBot = ctx.createLinearGradient(0, H - 60, 0, H);
-        gBot.addColorStop(0, 'rgba(0,0,0,0)'); gBot.addColorStop(1, 'rgba(0,0,0,1)');
-        ctx.fillStyle = gBot; ctx.fillRect(0, H - 60, W, 60);
+
+        // Draw active
+        let ya = targetActiveY + scrollY;
+        ctx.fillStyle = `rgba(255,255,255,${activeAlpha.toFixed(2)})`;
+        ctx.font = activeFont;
+        activeLines.forEach((l) => {
+          ctx.fillText(l, padX, ya);
+          ya += activeLH;
+        });
+
+        // Draw next
+        if (nextLines.length) {
+          let yn = ya + gap;
+          ctx.fillStyle = `rgba(255,255,255,${nextAlpha.toFixed(2)})`;
+          ctx.font = sideFont;
+          nextLines.forEach((l) => {
+            if (yn < H) ctx.fillText(l, padX, yn);
+            yn += sideLH;
+          });
+          // Draw next-2
+          if (next2Lines.length) {
+            let yn2 = yn + gap;
+            ctx.fillStyle = 'rgba(255,255,255,0.20)';
+            next2Lines.forEach((l) => {
+              if (yn2 < H) ctx.fillText(l, padX, yn2);
+              yn2 += sideLH;
+            });
+          }
+        }
+
+        // Apple-Music style top & bottom edge vignette fade
+        const topFade = ctx.createLinearGradient(0, 0, 0, 74);
+        topFade.addColorStop(0, 'rgba(0,0,0,0.95)');
+        topFade.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = topFade;
+        ctx.fillRect(0, 0, W, 74);
+
+        const botFade = ctx.createLinearGradient(0, H - 74, 0, H);
+        botFade.addColorStop(0, 'rgba(0,0,0,0)');
+        botFade.addColorStop(1, 'rgba(0,0,0,0.95)');
+        ctx.fillStyle = botFade;
+        ctx.fillRect(0, H - 74, W, 74);
 
         return lockScreenCanvas.toDataURL('image/jpeg', 0.85);
       }
 
-      // Регистрация Service Worker — он отдаёт картинку с текстом для экрана блокировки
-      if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
-      }
-      function sendLockArtToSW(seq, blob) {
-        return new Promise((resolve) => {
-          const target = navigator.serviceWorker && navigator.serviceWorker.controller;
-          if (!target) return resolve(false);
-          try {
-            const ch = new MessageChannel();
-            const timer = setTimeout(() => resolve(false), 800);
-            ch.port1.onmessage = (ev) => { clearTimeout(timer); resolve(!!(ev.data && ev.data.ok)); };
-            target.postMessage({ type: 'SET_LOCK_ART', id: seq, blob }, [ch.port2]);
-          } catch (_) { resolve(false); }
-        });
-      }
-
       let lockScreenArtSeq = 0;
-      function setMediaSessionMetadataNow(titleText, artistText, albumText, artSrc, artSize = '320x320') {
+      function setMediaSessionMetadataNow(titleText, artistText, albumText, artSrc, artSize = '512x512') {
         const artType = artSrc && artSrc.startsWith('data:image/png') ? 'image/png' : 'image/jpeg';
         const art = artSrc ? [{ src: artSrc, sizes: artSize, type: artType }] : [];
         navigator.mediaSession.metadata = new MediaMetadata({
@@ -2741,79 +2797,62 @@
         navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused';
       }
 
+      function pushLockScreenFrame(track, titleText, artistText, posSec, animProgress) {
+        const dataFallback = renderLockScreenLyricsArtwork(track, posSec, animProgress);
+        const swCtrl = ('serviceWorker' in navigator) ? navigator.serviceWorker.controller : null;
+        if (swCtrl && lockScreenCanvas && lockScreenCanvas.toBlob) {
+          const seq = ++lockScreenArtSeq;
+          lockScreenCanvas.toBlob((blob) => {
+            if (blob && seq === lockScreenArtSeq) {
+              try {
+                swCtrl.postMessage({ type: 'SET_LOCK_ART', id: seq, blob });
+                const artUrl = new URL('./lockscreen-art.jpg?v=' + seq, window.location.href).href;
+                setTimeout(() => {
+                  if (seq === lockScreenArtSeq) {
+                    setMediaSessionMetadataNow(titleText, artistText, track.artist || 'ZHMusic', artUrl, '512x512');
+                  }
+                }, 12);
+                return;
+              } catch (_) {}
+            }
+            setMediaSessionMetadataNow(titleText, artistText, track.artist || 'ZHMusic', dataFallback, '512x512');
+          }, 'image/jpeg', 0.85);
+          return;
+        }
+        setMediaSessionMetadataNow(titleText, artistText, track.artist || 'ZHMusic', dataFallback, '512x512');
+      }
+
       function updateMediaSession(track, activeLyricText = '', posSec = 0) {
         if (!('mediaSession' in navigator) || !track) return;
         try {
-          const hasLyrics = !!(track.lyrics && track.lyrics.trim() && parseLyrics(track.lyrics, track.duration).length);
+          const items = (track.lyrics && track.lyrics.trim()) ? parseLyrics(track.lyrics, track.duration) : [];
+          const hasLyrics = items.length > 0;
           const useLyrics = !!(settings.carplayLyrics && hasLyrics);
-          // небольшое упреждение (0.3 с), чтобы строка на экране блокировки не отставала
-          const pLead = posSec + 0.3;
-          const lineNow = useLyrics ? getActiveLyricAt(track, pLead) : (activeLyricText || '');
-          const nextNow = useLyrics ? getNextLyricAt(track, pLead) : '';
-          const mode = ['image', 'text', 'typed'].includes(settings.lockMode) ? settings.lockMode : 'typed';
+          const lineNow = activeLyricText || (useLyrics ? getActiveLyricAt(track, posSec) : '');
           const titleText = track.title || 'ZHMusic';
-
-          // Режим «Текст»: настоящий текст в полях, обложка остаётся обычной
-          if (useLyrics && mode !== 'image') {
-            let tTitle = lineNow || titleText;
-            if (mode === 'typed' && lineNow) {
-              // строка появляется по словам: быстрее всего за ~80% времени её звучания (не дольше 5 с)
-              const its = parseLyrics(track.lyrics, track.duration);
-              let ci = 0;
-              for (let i = 0; i < its.length; i++) { if (pLead >= its[i].time) ci = i; else break; }
-              const st = its[ci].time;
-              const en = ci + 1 < its.length ? its[ci + 1].time : (track.duration || st + 4);
-              const span = Math.max(0.8, Math.min(en - st, 6.25)) * 0.8;
-              const words = lineNow.trim().split(/\s+/);
-              const weights = words.map((w) => w.length + 2);
-              const total = weights.reduce((a, b) => a + b, 0);
-              const frac = Math.max(0, Math.min(1, (pLead - st) / span));
-              let acc = 0, shown = 1;
-              for (let i = 0; i < words.length; i++) {
-                acc += weights[i];
-                if (acc / total <= frac + 0.0001) shown = i + 1;
-              }
-              if (frac >= 1) shown = words.length;
-              tTitle = words.slice(0, Math.max(1, shown)).join(' ');
-            }
-            const tArtist = nextNow || ((track.title || '') + (track.artist ? ' — ' + track.artist : ''));
-            const keyT = `${track.id}|T|${tTitle}|${tArtist}`;
-            if (lastMediaSessionLyric === keyT) return;
-            lastMediaSessionLyric = keyT;
-            setMediaSessionMetadataNow(tTitle, tArtist, titleText, track.coverUrl || '', '512x512');
-            return;
-          }
-
           const artistText = (useLyrics && lineNow) ? lineNow : (track.artist || 'ZHMusic');
           const key = `${track.id}|${useLyrics ? 1 : 0}|${lineNow}|${artistText}`;
           if (lastMediaSessionLyric === key) return;
           lastMediaSessionLyric = key;
 
+          clearLockScreenAnim();
+
           if (useLyrics) {
-            const dataFallback = renderLockScreenLyricsArtwork(track, pLead);
-            const ctrl = ('serviceWorker' in navigator) ? navigator.serviceWorker.controller : null;
-            const seq = ++lockScreenArtSeq;
-            const applyFallback = () => {
-              if (seq === lockScreenArtSeq) {
-                setMediaSessionMetadataNow(titleText, artistText, track.artist || 'ZHMusic', dataFallback, '512x512');
-              }
-            };
-            if (ctrl && lockScreenCanvas && lockScreenCanvas.toBlob) {
-              lockScreenCanvas.toBlob(async (blob) => {
-                if (seq !== lockScreenArtSeq) return;
-                const ok = blob ? await sendLockArtToSW(seq, blob) : false;
-                if (seq !== lockScreenArtSeq) return;
-                if (ok) {
-                  const artUrl = new URL('./lockscreen-art.jpg?v=' + seq, window.location.href).href;
-                  setMediaSessionMetadataNow(titleText, artistText, track.artist || 'ZHMusic', artUrl, '512x512');
-                } else applyFallback();
-              }, 'image/jpeg', 0.85);
-              return;
+            let curIdx = 0;
+            for (let i = 0; i < items.length; i++) {
+              if (posSec >= items[i].time) curIdx = i;
+              else break;
             }
-            applyFallback();
+            const shouldAnimate = (lockScreenLastTrackId === track.id && lockScreenLastIdx !== -1 && lockScreenLastIdx !== curIdx);
+            lockScreenLastTrackId = track.id;
+            lockScreenLastIdx = curIdx;
+
+            pushLockScreenFrame(track, titleText, artistText, posSec, 1.0);
             return;
           }
 
+          lockScreenLastTrackId = track.id;
+          lockScreenLastIdx = -1;
           setMediaSessionMetadataNow(titleText, artistText, track.artist || 'ZHMusic', track.coverUrl || '', '512x512');
         } catch (_) {}
       }
@@ -2898,7 +2937,7 @@
             const pos = audioEl.currentTime || 0;
             const line = getActiveLyricAt(track, pos);
             updateMediaSession(track, line, pos);
-          }, 300);
+          }, 800);
           audioEl.addEventListener('loadedmetadata', () => {
             if (Number.isFinite(audioEl.duration) && audioEl.duration > 0) {
               slot.duration = audioEl.duration;
@@ -2909,16 +2948,21 @@
             updateMediaSession(track, getActiveLyricAt(track, p), p);
           });
           audioEl.addEventListener('playing', () => {
-            lastMediaSessionLyric = '';
-            const p = audioEl.currentTime || 0;
-            updateMediaSession(track, getActiveLyricAt(track, p), p);
-            setTimeout(() => {
-              if (activeSlot === slot && isPlaying) {
-                lastMediaSessionLyric = '';
-                const p2 = audioEl.currentTime || 0;
-                updateMediaSession(track, getActiveLyricAt(track, p2), p2);
-              }
-            }, 450);
+            if (track.lyrics && track.lyrics.trim()) {
+              lastMediaSessionLyric = '';
+              const p = audioEl.currentTime || 0;
+              updateMediaSession(track, getActiveLyricAt(track, p), p);
+              setTimeout(() => {
+                if (activeSlot === slot && isPlaying) {
+                  lastMediaSessionLyric = '';
+                  const p2 = audioEl.currentTime || 0;
+                  updateMediaSession(track, getActiveLyricAt(track, p2), p2);
+                }
+              }, 450);
+            } else {
+              const p = audioEl.currentTime || 0;
+              updateMediaSession(track, '', p);
+            }
           });
           audioEl.addEventListener('timeupdate', () => {
             if (activeSlot !== slot || !isPlaying) return;
@@ -3737,9 +3781,6 @@
         document.querySelectorAll('#carplaySeg .seg-btn').forEach((el) => {
           el.classList.toggle('active', (el.dataset.cp === 'on') === !!settings.carplayLyrics);
         });
-        document.querySelectorAll('#lockModeSeg .seg-btn').forEach((el) => {
-          el.classList.toggle('active', el.dataset.lm === (settings.lockMode || 'typed'));
-        });
         if (typeof drawCurveEditor === 'function') drawCurveEditor();
         if ($('view-timeline').classList.contains('active')) renderTimeline();
       }
@@ -4355,17 +4396,6 @@
         saveSettings();
         applyInterfaceSettings();
         showToast('Кривая применена');
-      });
-
-      $('lockModeSeg').addEventListener('click', (e) => {
-        const btn = e.target.closest('.seg-btn');
-        if (!btn) return;
-        settings.lockMode = ['image', 'text', 'typed'].includes(btn.dataset.lm) ? btn.dataset.lm : 'typed';
-        saveSettings();
-        applyInterfaceSettings();
-        lastMediaSessionLyric = '';
-        const tr = tracks.find((t) => t.id === currentTrackId);
-        if (tr) { const p = getCurrentPos(); updateMediaSession(tr, getActiveLyricAt(tr, p), p); }
       });
 
       $('carplaySeg').addEventListener('click', (e) => {
